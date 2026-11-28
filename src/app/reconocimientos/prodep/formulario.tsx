@@ -1,23 +1,32 @@
 "use client";
 
-import { useActionState } from "react";
-import { Aviso, claseBoton } from "@/components/ui";
-import { registrarReconocimientoProdep, type EstadoProdep } from "./actions";
+import { ModalAlta } from "@/components/modal-alta";
+import { registrarReconocimientoProdepEnModal } from "./actions";
 import { FormularioProdepCampos, type ProfesorProdep } from "./formulario-campos";
 
+// D-214 (issue 457): el alta de PRODEP se abre en ModalAlta, como SNII (PR 454).
 export function FormularioProdep({ profesores }: { profesores: ProfesorProdep[] }) {
-  const [estado, accion, registrando] = useActionState<EstadoProdep, FormData>(registrarReconocimientoProdep, {});
-
   return (
-    <form key={estado.registrado ? "registro-prodep" : "formulario-prodep"} action={accion} noValidate className="flex flex-col gap-4">
-      <FormularioProdepCampos profesores={profesores} valores={estado.valores} estado={estado} />
-      {estado.error && <Aviso tipo="error">{estado.error}</Aviso>}
-      {estado.registrado && <Aviso tipo="exito">Se registró el reconocimiento PRODEP.</Aviso>}
-      <div>
-        <button type="submit" disabled={registrando || profesores.length === 0} className={claseBoton}>
-          {registrando ? "Registrando…" : "Registrar reconocimiento"}
-        </button>
-      </div>
-    </form>
+    <ModalAlta
+      titulo="Registrar reconocimiento PRODEP"
+      textoBoton="Registrar reconocimiento"
+      descripcion="Solo se admiten profesores con contratación de Tiempo Completo. Los campos marcados con * son obligatorios."
+      accion={registrarReconocimientoProdepEnModal}
+    >
+      {({ estado, valor, marcarCambios }) => (
+        <FormularioProdepCampos
+          profesores={profesores}
+          estado={{ campo: estado.campo }}
+          valores={{
+            profesorId: valor("profesorId"),
+            tipoSolicitud: valor("tipoSolicitud"),
+            resultado: valor("resultado"),
+            fechaInicio: valor("fechaInicio"),
+            fechaFin: valor("fechaFin"),
+          }}
+          marcarCambiosProfesor={marcarCambios}
+        />
+      )}
+    </ModalAlta>
   );
 }

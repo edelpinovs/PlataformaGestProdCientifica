@@ -16,6 +16,8 @@ import {
   ETIQUETAS_RESULTADO_PRODEP,
   ETIQUETAS_TIPO_SOLICITUD_PRODEP,
 } from "@/modules/reconocimientos/prodep";
+import { esModificable } from "@/modules/reconocimientos/resultado-oficial";
+import { ResultadoOficial } from "../resultado-oficial";
 import { eliminarReconocimientoProdep, type EstadoProdep } from "./actions";
 import { FormularioEdicionProdep, type ReconocimientoProdepEdicion } from "./formulario-edicion";
 import type { ProfesorProdep } from "./formulario-campos";
@@ -81,16 +83,18 @@ export function FilaProdep({ reconocimiento, estatus = null, profesores }: {
           : <span className="text-xs text-texto-3">{SIN_VIGENCIA}</span>}
       </td>
       <td className="col-span-2 flex gap-1 py-3 sm:table-cell sm:text-right">
-        {reconocimiento.convocatoriaId === null && (
-          <button type="button" onClick={() => setModo("editar")} className={claseAccionIcono()}
-            aria-label={`Editar reconocimiento PRODEP de ${persona}`} title="Editar">
-            <Icono d={ICONOS.editar} />
-          </button>
-        )}
-        <button type="button" onClick={() => setModo("eliminar")} className={claseAccionIcono(true)}
-          aria-label={`Eliminar reconocimiento PRODEP de ${persona}`} title="Eliminar">
-          <Icono d={ICONOS.eliminar} />
-        </button>
+        {esModificable(reconocimiento) ? (
+          <>
+            <button type="button" onClick={() => setModo("editar")} className={claseAccionIcono()}
+              aria-label={`Editar reconocimiento PRODEP de ${persona}`} title="Editar">
+              <Icono d={ICONOS.editar} />
+            </button>
+            <button type="button" onClick={() => setModo("eliminar")} className={claseAccionIcono(true)}
+              aria-label={`Eliminar reconocimiento PRODEP de ${persona}`} title="Eliminar">
+              <Icono d={ICONOS.eliminar} />
+            </button>
+          </>
+        ) : <ResultadoOficial />}
       </td>
     </tr>
   );

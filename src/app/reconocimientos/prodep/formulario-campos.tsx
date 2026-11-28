@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { SelectorProfesor } from "@/components/selector-profesor";
 import { claseCampo, claseEtiqueta } from "@/components/ui";
 import {
   ETIQUETAS_RESULTADO_PRODEP,
@@ -28,12 +29,14 @@ export type ValoresProdep = {
 
 type Campos = Pick<ValoresProdep, "profesorId" | "tipoSolicitud" | "resultado" | "fechaInicio">;
 
-export function FormularioProdepCampos({ profesores, valores, estado, excluirId }: {
+export function FormularioProdepCampos({ profesores, valores, estado, excluirId, marcarCambiosProfesor }: {
   profesores: ProfesorProdep[];
   valores?: Partial<ValoresProdep>;
-  estado: EstadoProdep;
+  estado: Pick<EstadoProdep, "campo"> | { campo?: string };
   /** Al editar, el registro que se edita no cuenta como antecedente de sí mismo. */
   excluirId?: number;
+  /** D-214: el selector de profesor no emite change en el formulario; avisa a ModalAlta que hay cambios. */
+  marcarCambiosProfesor?: () => void;
 }) {
   const [campos, setCampos] = useState<Campos>({
     profesorId: valores?.profesorId ?? "",
@@ -67,23 +70,20 @@ export function FormularioProdepCampos({ profesores, valores, estado, excluirId 
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <SelectorProfesor
+            etiqueta="Profesor de Tiempo Completo *"
+            opciones={profesores}
+            valorInicial={campos.profesorId ? Number(campos.profesorId) : undefined}
+            error={estado.campo === "profesorId" ? "Selecciona un profesor de Tiempo Completo." : undefined}
+            alSeleccionar={(profesorId) => {
+              cambiar({ profesorId: profesorId ? String(profesorId) : "" });
+              marcarCambiosProfesor?.();
+            }}
+          />
+        </div>
         <label className={`${claseEtiqueta} min-w-0`}>
-          Profesor de Tiempo Completo
-          <select name="profesorId" required value={campos.profesorId}
-            onChange={(evento) => cambiar({ profesorId: evento.currentTarget.value })}
-            aria-invalid={estado.campo === "profesorId"}
-            className={`${claseCampo(estado.campo === "profesorId")} min-w-0 w-full`}>
-            <option value="" disabled>Selecciona un profesor</option>
-            {profesores.map((profesor) => (
-              <option key={profesor.id} value={profesor.id}>
-                {profesor.apellidos}, {profesor.nombres} ({profesor.codigo})
-                {profesor.tipoContratacion === "ASIGNATURA" ? " · Asignatura" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={`${claseEtiqueta} min-w-0`}>
-          Tipo de solicitud
+          <span>Tipo de solicitud <span aria-hidden className="text-peligro">*</span></span>
           <select name="tipoSolicitud" required value={campos.tipoSolicitud}
             onChange={(evento) => cambiar({ tipoSolicitud: evento.currentTarget.value })}
             aria-invalid={estado.campo === "tipoSolicitud"}
@@ -95,7 +95,7 @@ export function FormularioProdepCampos({ profesores, valores, estado, excluirId 
           </select>
         </label>
         <label className={`${claseEtiqueta} min-w-0`}>
-          Resultado
+          <span>Resultado <span aria-hidden className="text-peligro">*</span></span>
           <select name="resultado" required value={campos.resultado}
             onChange={(evento) => cambiar({ resultado: evento.currentTarget.value })}
             aria-invalid={estado.campo === "resultado"}
@@ -107,7 +107,7 @@ export function FormularioProdepCampos({ profesores, valores, estado, excluirId 
           </select>
         </label>
         <label className={`${claseEtiqueta} min-w-0`}>
-          Inicio de vigencia
+          <span>Inicio de vigencia <span aria-hidden className="text-peligro">*</span></span>
           <input type="date" name="fechaInicio" required value={campos.fechaInicio}
             onChange={(evento) => cambiar({ fechaInicio: evento.currentTarget.value })}
             aria-invalid={estado.campo === "fechaInicio"}

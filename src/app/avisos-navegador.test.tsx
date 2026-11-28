@@ -30,7 +30,12 @@ vi.mock("./reconocimientos/snii/actions", () => ({
   registrarReconocimientoSniiEnModal: vi.fn(),
   editarReconocimientoSnii: vi.fn(),
 }));
-vi.mock("./reconocimientos/prodep/actions", () => ({ registrarReconocimientoProdep: vi.fn(), editarReconocimientoProdep: vi.fn() }));
+vi.mock("./reconocimientos/prodep/actions", () => ({
+  registrarReconocimientoProdep: vi.fn(),
+  registrarReconocimientoProdepEnModal: vi.fn(),
+  editarReconocimientoProdep: vi.fn(),
+  consultarVigenciaProdep: vi.fn(),
+}));
 vi.mock("./validacion/actions", () => ({ registrarPublicacionManual: vi.fn() }));
 
 const tieneNoValidate = (html: string) => expect(html).toMatch(/<form[^>]*\snovalidate/i);
@@ -62,10 +67,10 @@ describe("avisos del navegador (issue 350)", () => {
   });
 
   it("SNII, PRODEP y la publicación manual conservan fecha y enlace, sin el aviso nativo", () => {
-    // El alta SNII está cerrada hasta abrir el modal: el formulario vive en ModalAlta.
+    // Las altas de SNII y PRODEP están cerradas hasta abrir el modal: el formulario vive en ModalAlta.
     expect(renderToStaticMarkup(<FormularioSnii profesores={[profesor]} />)).toContain("Registrar reconocimiento");
+    expect(renderToStaticMarkup(<FormularioProdep profesores={[profesor]} />)).toContain("Registrar reconocimiento");
     expect(readFileSync(new URL("../components/modal-alta.tsx", import.meta.url), "utf8")).toMatch(/<form[^>]*noValidate/);
-    tieneNoValidate(renderToStaticMarkup(<FormularioProdep profesores={[profesor]} />));
     tieneNoValidate(renderToStaticMarkup(
       <FormularioEdicionSnii cerrar={() => undefined} profesores={[profesor]} reconocimiento={{
         id: 1, nivel: "NIVEL_1", tipoParticipacion: "NUEVO_INGRESO", resultado: "APROBADO",
