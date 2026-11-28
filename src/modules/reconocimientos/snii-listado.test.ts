@@ -1,9 +1,34 @@
 import { describe, expect, it } from "vitest";
 import { analizarListado } from "@/lib/listados/consulta";
+import { criteriosEstatusBusqueda, type CriterioEstatusBusqueda } from "./estatus";
 import { filtroSnii, LISTADO_SNII, ordenSnii } from "./snii-listado";
 
 // Issue 111 (D-009): listado de Reconocimientos SNII paginado, con búsqueda, orden y filtros. Datos inventados.
 const consulta = (parametros: Record<string, string> = {}) => analizarListado(LISTADO_SNII, parametros);
+const hoy = new Date("2026-11-27T00:00:00.000Z");
+const registrosEstatus: {
+  id: string;
+  resultado: "APROBADO" | "EN_RECONSIDERACION" | "NO_APROBADO";
+  fin: Date;
+}[] = [
+  { id: "vigente", resultado: "APROBADO", fin: new Date("2029-12-31T00:00:00.000Z") },
+  { id: "por vencer", resultado: "APROBADO", fin: new Date("2027-06-30T00:00:00.000Z") },
+  { id: "vencido", resultado: "EN_RECONSIDERACION", fin: new Date("2026-11-26T00:00:00.000Z") },
+  { id: "sin vigencia", resultado: "NO_APROBADO", fin: new Date("2029-12-31T00:00:00.000Z") },
+];
+
+function cumpleCriterioEstatus(
+  criterio: CriterioEstatusBusqueda,
+  registro: (typeof registrosEstatus)[number],
+) {
+  if (!("fin" in criterio)) return registro.resultado === criterio.resultado;
+  const limite = criterio.fin;
+  return criterio.resultado.in.some((resultado) => resultado === registro.resultado)
+    && (!("gte" in limite) || limite.gte === undefined || registro.fin >= limite.gte)
+    && (!("gt" in limite) || limite.gt === undefined || registro.fin > limite.gt)
+    && (!("lte" in limite) || limite.lte === undefined || registro.fin <= limite.lte)
+    && (!("lt" in limite) || limite.lt === undefined || registro.fin < limite.lt);
+}
 
 describe("listado SNII: orden", () => {
   it("por omisión ordena por fecha de fin, de la más reciente a la más antigua, con desempate por id", () => {
@@ -38,12 +63,29 @@ describe("listado SNII: búsqueda y filtros", () => {
   });
 
   it("busca por el estatus visible y por los reconocimientos sin vigencia", () => {
-    const hoy = new Date("2026-11-27T00:00:00.000Z");
-    expect(filtroSnii(consulta({ q: "Por vencer" }).consulta, hoy).OR).toContainEqual({
-      fin: { gte: hoy, lte: expect.any(Date) },
-      resultado: { in: ["APROBADO", "EN_RECONSIDERACION"] },
+    for (const [texto, id] of [
+      ["Vigente", "vigente"],
+      ["Por vencer", "por vencer"],
+      ["Vencido", "vencido"],
+      ["Sin vigencia", "sin vigencia"],
+    ]) {
+      const criterios = criteriosEstatusBusqueda(texto, hoy);
+      expect(filtroSnii(consulta({ q: texto }).consulta, hoy).OR).toEqual(expect.arrayContaining(criterios));
+      expect(registrosEstatus.filter((registro) => criterios.some((criterio) => cumpleCriterioEstatus(criterio, registro)))
+        .map((registro) => registro.id)).toEqual([id]);
+    }
+  });
+
+  it("no agrega criterios de estatus para textos cortos ni para apellidos como Venegas o Vigil", () => {
+    for (const texto of ["e", "n", "ven", "a", "Venegas", "Vigil"]) {
+      expect(criteriosEstatusBusqueda(texto, hoy), texto).toEqual([]);
+    }
+    expect(filtroSnii(consulta({ q: "Venegas" }).consulta, hoy).OR).toContainEqual({
+      profesor: { is: { apellidos: { contains: "Venegas", mode: "insensitive" } } },
     });
-    expect(filtroSnii(consulta({ q: "Sin vigencia" }).consulta, hoy).OR).toContainEqual({ resultado: "NO_APROBADO" });
+    expect(filtroSnii(consulta({ q: "Vigil" }).consulta, hoy).OR).toContainEqual({
+      profesor: { is: { apellidos: { contains: "Vigil", mode: "insensitive" } } },
+    });
   });
 
   it("busca por año, mes o día en las fechas de inicio y fin", () => {

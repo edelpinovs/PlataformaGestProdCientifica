@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { calcularSemaforo } from "@/modules/reportes/semaforo";
-import { condicionEstatus, ESTATUS, estatusReconocimiento } from "./estatus";
+import {
+  condicionEstatus,
+  criteriosEstatusBusqueda,
+  ESTATUS,
+  estatusEnBusqueda,
+  estatusReconocimiento,
+} from "./estatus";
 
 // Issue 248: estatus de vigencia en los listados de SNII y PRODEP con la regla del reporte de
 // vigencias (RF-026, D-226), sin duplicarla. Fechas inventadas.
@@ -38,5 +44,23 @@ describe("condicionEstatus (filtro de la consulta)", () => {
 
   it("deja fuera a los no aprobados en cualquier estatus", () => {
     for (const estatus of ESTATUS) expect(cumple(condicionEstatus(estatus, hoy), dia("2027-06-30"), "NO_APROBADO")).toBe(false);
+  });
+});
+
+describe("criteriosEstatusBusqueda", () => {
+  it("coincide con la etiqueta completa o con una palabra completa visible, no con la clave interna", () => {
+    expect(criteriosEstatusBusqueda("Por vencer", hoy)).toEqual([condicionEstatus("AMARILLO", hoy)]);
+    expect(criteriosEstatusBusqueda("vencer", hoy)).toEqual([condicionEstatus("AMARILLO", hoy)]);
+    expect(criteriosEstatusBusqueda("AMARILLO", hoy)).toEqual([]);
+    expect(criteriosEstatusBusqueda("VERDE", hoy)).toEqual([]);
+    expect(criteriosEstatusBusqueda("ROJO", hoy)).toEqual([]);
+    expect(criteriosEstatusBusqueda("Sin vigencia", hoy)).toEqual([{ resultado: "NO_APROBADO" }]);
+  });
+
+  it("no agrega estatus para textos cortos ni apellidos que solo contienen fragmentos de una etiqueta", () => {
+    for (const texto of ["e", "n", "ven", "a", "Venegas", "Vigil"]) {
+      expect(estatusEnBusqueda(texto), texto).toEqual({ estatus: [], sinVigencia: false });
+      expect(criteriosEstatusBusqueda(texto, hoy), texto).toEqual([]);
+    }
   });
 });

@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { Aviso, claseCampo, claseEtiqueta } from "@/components/ui";
+import { SelectorProfesor } from "@/components/selector-profesor";
 import { NIVELES_SNII, TIPOS_PARTICIPACION_SNII } from "@/modules/reconocimientos/snii";
+import type { EstadoSnii } from "./actions";
 
 export type ProfesorOpcion = { id: number; codigo: string; nombres: string; apellidos: string; cvu: string | null };
 export type ValoresSnii = {
@@ -23,45 +25,38 @@ const ETIQUETAS_PARTICIPACION: Record<(typeof TIPOS_PARTICIPACION_SNII)[number],
   NUEVO_INGRESO: "Nuevo ingreso", RENOVACION: "Renovación", REINGRESO_NO_VIGENTE: "Reingreso no vigente",
 };
 
-export function FormularioSniiCampos({ profesores, valores, estado, valor }: {
+export function FormularioSniiCampos({ profesores, valores, estado, marcarCambiosProfesor }: {
   profesores: ProfesorOpcion[];
   valores?: Partial<ValoresSnii>;
-  estado: { campo?: string };
-  valor?: (nombre: string, inicial?: string) => string;
+  estado: Pick<EstadoSnii, "campo"> | { campo?: string };
+  marcarCambiosProfesor?: () => void;
 }) {
-  const valorCampo = (nombre: keyof ValoresSnii, inicial = "") => {
-    const guardado = valores?.[nombre];
-    const textoInicial = typeof guardado === "boolean" ? (guardado ? "on" : "") : guardado ?? inicial;
-    return valor ? valor(nombre, textoInicial) : textoInicial;
-  };
-  const profesorIdInicial = valorCampo("profesorId");
-  const cvuProfesor = profesores.find((profesor) => String(profesor.id) === profesorIdInicial)?.cvu ?? "";
-  const [profesorId, setProfesorId] = useState(profesorIdInicial);
-  const [cvu, setCvu] = useState(valorCampo("cvu", cvuProfesor));
-  const [confirmarCambioCvu, setConfirmarCambioCvu] = useState(valorCampo("confirmarCambioCvu") === "on");
+  const [profesorId, setProfesorId] = useState(valores?.profesorId ?? "");
+  const [cvu, setCvu] = useState(valores?.cvu ?? profesores.find((profesor) => String(profesor.id) === profesorId)?.cvu ?? "");
+  const [confirmarCambioCvu, setConfirmarCambioCvu] = useState(valores?.confirmarCambioCvu ?? false);
   const profesorSeleccionado = profesores.find((profesor) => String(profesor.id) === profesorId);
   const requiereConfirmacion = Boolean(profesorSeleccionado?.cvu && profesorSeleccionado.cvu !== cvu.trim());
 
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className={claseEtiqueta}>
-          Profesor
-          <select name="profesorId" required value={profesorId}
-            onChange={(evento) => {
-              const nuevoProfesorId = evento.currentTarget.value;
-              const nuevoProfesor = profesores.find((profesor) => String(profesor.id) === nuevoProfesorId);
-              setProfesorId(nuevoProfesorId);
+        <div className="sm:col-span-2">
+          <SelectorProfesor
+            etiqueta="Profesor *"
+            opciones={profesores}
+            valorInicial={profesorId ? Number(profesorId) : undefined}
+            error={estado.campo === "profesorId" ? "Selecciona un profesor." : undefined}
+            alSeleccionar={(nuevoProfesorId) => {
+              const nuevoProfesor = profesores.find((profesor) => profesor.id === nuevoProfesorId);
+              setProfesorId(nuevoProfesorId ? String(nuevoProfesorId) : "");
               setCvu(nuevoProfesor?.cvu ?? "");
               setConfirmarCambioCvu(false);
+              marcarCambiosProfesor?.();
             }}
-            aria-invalid={estado.campo === "profesorId"} className={claseCampo(estado.campo === "profesorId")}>
-            <option value="" disabled>Selecciona un profesor</option>
-            {profesores.map((profesor) => <option key={profesor.id} value={profesor.id}>{profesor.apellidos}, {profesor.nombres} ({profesor.codigo})</option>)}
-          </select>
-        </label>
+          />
+        </div>
         <label className={claseEtiqueta}>
-          CVU de CONAHCYT / SECIHTI
+          <span>CVU de CONAHCYT / SECIHTI <span aria-hidden className="text-peligro">*</span></span>
           <input name="cvu" required maxLength={30} inputMode="numeric" pattern="[0-9]+" autoComplete="off" value={cvu}
             onChange={(evento) => {
               setCvu(evento.currentTarget.value);
@@ -80,34 +75,34 @@ export function FormularioSniiCampos({ profesores, valores, estado, valor }: {
           </div>
         )}
         <label className={claseEtiqueta}>
-          Nivel otorgado
-          <select name="nivel" required defaultValue={valorCampo("nivel")}
+          <span>Nivel otorgado <span aria-hidden className="text-peligro">*</span></span>
+          <select name="nivel" required defaultValue={valores?.nivel ?? ""}
             aria-invalid={estado.campo === "nivel"} className={claseCampo(estado.campo === "nivel")}>
             <option value="" disabled>Selecciona un nivel</option>
             {NIVELES_SNII.map((nivel) => <option key={nivel} value={nivel}>{ETIQUETAS_NIVEL[nivel]}</option>)}
           </select>
         </label>
         <label className={claseEtiqueta}>
-          Tipo de participación
-          <select name="tipoParticipacion" required defaultValue={valorCampo("tipoParticipacion")}
+          <span>Tipo de participación <span aria-hidden className="text-peligro">*</span></span>
+          <select name="tipoParticipacion" required defaultValue={valores?.tipoParticipacion ?? ""}
             aria-invalid={estado.campo === "tipoParticipacion"} className={claseCampo(estado.campo === "tipoParticipacion")}>
             <option value="" disabled>Selecciona un tipo</option>
             {TIPOS_PARTICIPACION_SNII.map((tipo) => <option key={tipo} value={tipo}>{ETIQUETAS_PARTICIPACION[tipo]}</option>)}
           </select>
         </label>
         <label className={claseEtiqueta}>
-          Fecha de inicio
-          <input type="date" name="fechaInicio" required defaultValue={valorCampo("fechaInicio")}
+          <span>Fecha de inicio <span aria-hidden className="text-peligro">*</span></span>
+          <input type="date" name="fechaInicio" required defaultValue={valores?.fechaInicio}
             aria-invalid={estado.campo === "fechaInicio"} className={claseCampo(estado.campo === "fechaInicio")} />
         </label>
         <label className={claseEtiqueta}>
-          Fecha de fin
-          <input type="date" name="fechaFin" required defaultValue={valorCampo("fechaFin")}
+          <span>Fecha de fin <span aria-hidden className="text-peligro">*</span></span>
+          <input type="date" name="fechaFin" required defaultValue={valores?.fechaFin}
             aria-invalid={estado.campo === "fechaFin"} className={claseCampo(estado.campo === "fechaFin")} />
         </label>
       </div>
       <label className="flex items-center gap-2 text-sm text-texto-2">
-        <input type="checkbox" name="enRecursoReconsideracion" defaultChecked={valorCampo("enRecursoReconsideracion") === "on"}
+        <input type="checkbox" name="enRecursoReconsideracion" defaultChecked={valores?.enRecursoReconsideracion}
           aria-invalid={estado.campo === "enRecursoReconsideracion"} className="accent-marca" />
         En recurso de reconsideración
       </label>

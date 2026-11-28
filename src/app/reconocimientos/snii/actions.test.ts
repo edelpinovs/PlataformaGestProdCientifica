@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { editarReconocimientoSnii, registrarReconocimientoSnii } from "./actions";
+import {
+  editarReconocimientoSnii,
+  registrarReconocimientoSnii,
+  registrarReconocimientoSniiEnModal,
+} from "./actions";
 
 const dobles = vi.hoisted(() => ({
   requireModulo: vi.fn(),
@@ -78,18 +82,55 @@ describe("RF-007: traslape de periodos SNII según el resultado guardado", () =>
   });
 
   it("una alta correcta devuelve éxito confirmado para cerrar el modal", async () => {
-    const estado = await registrarReconocimientoSnii({}, formulario({
+    dobles.reconocimientoSnii.findMany.mockResolvedValue([]);
+    const estado = await registrarReconocimientoSniiEnModal({}, formulario({
       fechaInicio: "2028-01-01",
       fechaFin: "2028-12-31",
     }));
 
-    expect(estado).toEqual({ exito: "Se registró el reconocimiento para el CVU 123456." });
+    expect(estado).toEqual({ exito: "Se registró el reconocimiento SNII para el CVU 123456 correctamente." });
     expect(dobles.$transaction).toHaveBeenCalledOnce();
+  });
+
+  it("no devuelve éxito si falla el guardado", async () => {
+    dobles.reconocimientoSnii.findMany.mockResolvedValue([]);
+    dobles.$transaction.mockRejectedValue(new Error("Fallo de prueba"));
+
+    await expect(registrarReconocimientoSniiEnModal({}, formulario({
+      fechaInicio: "2028-01-01",
+      fechaFin: "2028-12-31",
+    }))).rejects.toThrow("Fallo de prueba");
+    expect(dobles.$transaction).toHaveBeenCalledOnce();
+  });
+
+  it("conserva los datos capturados ante un error del servidor en el modal", async () => {
+    const estado = await registrarReconocimientoSniiEnModal(
+      {},
+      formulario({ nivel: "CANDIDATO", tipoParticipacion: "RENOVACION", cvu: "654321" }),
+    );
+
+    expect(estado).toMatchObject({
+      error: "El nivel Candidato no admite renovación.",
+      campo: "tipoParticipacion",
+      valores: {
+        nivel: "CANDIDATO",
+        tipoParticipacion: "RENOVACION",
+        cvu: "654321",
+        confirmarCambioCvu: "",
+        enRecursoReconsideracion: "",
+      },
+    });
   });
 
   it("exige permiso antes de leer la base", async () => {
     dobles.requireModulo.mockRejectedValue(new Error("Sin permiso"));
     await expect(registrarReconocimientoSnii({}, formulario())).rejects.toThrow("Sin permiso");
+    expect(dobles.profesor.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("exige permiso al inicio del alta del modal", async () => {
+    dobles.requireModulo.mockRejectedValue(new Error("Sin permiso"));
+    await expect(registrarReconocimientoSniiEnModal({}, formulario())).rejects.toThrow("Sin permiso");
     expect(dobles.profesor.findUnique).not.toHaveBeenCalled();
   });
 });

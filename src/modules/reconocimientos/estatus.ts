@@ -16,11 +16,15 @@ export const SIN_VIGENCIA = "Sin vigencia";
 export function estatusEnBusqueda(texto: string): { estatus: Estatus[]; sinVigencia: boolean } {
   const busqueda = texto.trim().toLocaleLowerCase("es-MX");
   if (!busqueda) return { estatus: [], sinVigencia: false };
+  const terminos = busqueda.split(/\s+/);
+  const coincideEtiqueta = (etiqueta: string) => {
+    const visible = etiqueta.toLocaleLowerCase("es-MX");
+    return busqueda === visible
+      || (terminos.length === 1 && terminos[0].length >= 3 && visible.split(/\s+/).includes(terminos[0]));
+  };
   return {
-    estatus: ESTATUS.filter((estatus) =>
-      estatus.toLocaleLowerCase("es-MX").includes(busqueda)
-      || ETIQUETAS_ESTATUS[estatus].toLocaleLowerCase("es-MX").includes(busqueda)),
-    sinVigencia: SIN_VIGENCIA.toLocaleLowerCase("es-MX").includes(busqueda),
+    estatus: ESTATUS.filter((estatus) => coincideEtiqueta(ETIQUETAS_ESTATUS[estatus])),
+    sinVigencia: coincideEtiqueta(SIN_VIGENCIA),
   };
 }
 
@@ -46,4 +50,17 @@ export function condicionEstatus(estatus: Estatus, hoy: Date) {
   limite.setMonth(limite.getMonth() + MESES_AVISO);
   const fin = estatus === "ROJO" ? { lt: hoy } : estatus === "AMARILLO" ? { gte: hoy, lte: limite } : { gt: limite };
   return { fin, resultado: { in: [...CON_VIGENCIA] } };
+}
+
+export type CriterioEstatusBusqueda =
+  | ReturnType<typeof condicionEstatus>
+  | { resultado: "NO_APROBADO" };
+
+/** Condiciones de búsqueda por estatus para SNII y PRODEP, compartidas con el filtro de estatus. */
+export function criteriosEstatusBusqueda(texto: string, hoy: Date): CriterioEstatusBusqueda[] {
+  const coincidencias = estatusEnBusqueda(texto);
+  return [
+    ...coincidencias.estatus.map((estatus) => condicionEstatus(estatus, hoy)),
+    ...(coincidencias.sinVigencia ? [{ resultado: "NO_APROBADO" as const }] : []),
+  ];
 }

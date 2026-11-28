@@ -25,7 +25,11 @@ vi.mock("./convocatorias/carga/actions", () => ({ prepararCarga: vi.fn(), regist
 vi.mock("./convocatorias/participantes/actions", () => ({ registrarParticipante: vi.fn() }));
 vi.mock("./produccion/demostracion/actions", () => ({ demostrarEscaneoAction: vi.fn() }));
 vi.mock("./produccion/actions", () => ({ iniciarEscaneoAction: vi.fn() }));
-vi.mock("./reconocimientos/snii/actions", () => ({ registrarReconocimientoSnii: vi.fn(), editarReconocimientoSnii: vi.fn() }));
+vi.mock("./reconocimientos/snii/actions", () => ({
+  registrarReconocimientoSnii: vi.fn(),
+  registrarReconocimientoSniiEnModal: vi.fn(),
+  editarReconocimientoSnii: vi.fn(),
+}));
 vi.mock("./reconocimientos/prodep/actions", () => ({ registrarReconocimientoProdep: vi.fn(), editarReconocimientoProdep: vi.fn() }));
 vi.mock("./validacion/actions", () => ({ registrarPublicacionManual: vi.fn() }));
 
