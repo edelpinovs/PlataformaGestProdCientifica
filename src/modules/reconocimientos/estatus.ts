@@ -35,3 +35,23 @@ export function condicionEstatus(estatus: Estatus, hoy: Date) {
   const fin = estatus === "ROJO" ? { lt: hoy } : estatus === "AMARILLO" ? { gte: hoy, lte: limite } : { gt: limite };
   return { fin, resultado: { in: [...CON_VIGENCIA] } };
 }
+
+/** Letras mínimas para que el texto buscado se compare con el estatus (evita que «e» o «n» traigan todo). */
+export const MINIMO_BUSQUEDA_ESTATUS = 3;
+
+/**
+ * Condiciones de búsqueda por estatus visible («Por vencer», «Vencido», «Vigente», «Sin vigencia»).
+ * Solo compara con la etiqueta que muestra el listado, no con las claves internas, y pide al menos
+ * MINIMO_BUSQUEDA_ESTATUS letras. Las usan SNII y PRODEP para sumarlas al `OR` de su búsqueda.
+ */
+export function criteriosEstatusBusqueda(texto: string, hoy: Date) {
+  const busqueda = texto.trim().toLocaleLowerCase("es-MX");
+  const criterios: (ReturnType<typeof condicionEstatus> | { resultado: "NO_APROBADO" })[] = [];
+  if (busqueda.length < MINIMO_BUSQUEDA_ESTATUS) return criterios;
+  for (const estatus of ESTATUS) {
+    if (ETIQUETAS_ESTATUS[estatus].toLocaleLowerCase("es-MX").includes(busqueda)) criterios.push(condicionEstatus(estatus, hoy));
+  }
+  // Un no aprobado no tiene vigencia (D-104): su etiqueta visible es «Sin vigencia».
+  if (SIN_VIGENCIA.toLocaleLowerCase("es-MX").includes(busqueda)) criterios.push({ resultado: "NO_APROBADO" });
+  return criterios;
+}
