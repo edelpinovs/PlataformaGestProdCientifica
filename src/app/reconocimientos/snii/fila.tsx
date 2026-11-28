@@ -5,6 +5,8 @@ import { Aviso, claseAccionIcono, claseBotonPeligro, claseBotonSecundario, Etiqu
 import type { NIVELES_SNII, TIPOS_PARTICIPACION_SNII } from "@/modules/reconocimientos/snii";
 import { ETIQUETAS_ESTATUS, SIN_VIGENCIA, TONO_ESTATUS, type Estatus } from "@/modules/reconocimientos/estatus";
 import { COLUMNAS_SNII, ETIQUETAS_NIVEL_SNII, ETIQUETAS_PARTICIPACION_SNII, ETIQUETAS_RESULTADO_SNII } from "@/modules/reconocimientos/snii-listado";
+import { esModificable } from "@/modules/reconocimientos/resultado-oficial";
+import { ResultadoOficial } from "../resultado-oficial";
 import { eliminarReconocimientoSnii, type EstadoSnii } from "./actions";
 import { FormularioEdicionSnii } from "./formulario-edicion";
 
@@ -77,16 +79,18 @@ export function FilaSnii({ reconocimiento, estatus = null, profesores }: {
           : <span className="text-xs text-texto-3">{SIN_VIGENCIA}</span>}
       </td>
       <td className="col-span-2 flex gap-1 py-3 sm:table-cell sm:text-right sm:whitespace-nowrap">
-        {reconocimiento.convocatoriaId === null && (
-          <button type="button" onClick={() => setModo("editar")} className={claseAccionIcono()}
-            aria-label={`Editar reconocimiento de ${persona}`} title="Editar">
-            <Icono d={ICONOS.editar} />
-          </button>
-        )}
-        <button type="button" onClick={() => setModo("eliminar")} className={claseAccionIcono(true)}
-          aria-label={`Eliminar reconocimiento de ${persona}`} title="Eliminar">
-          <Icono d={ICONOS.eliminar} />
-        </button>
+        {esModificable(reconocimiento) ? (
+          <>
+            <button type="button" onClick={() => setModo("editar")} className={claseAccionIcono()}
+              aria-label={`Editar reconocimiento de ${persona}`} title="Editar">
+              <Icono d={ICONOS.editar} />
+            </button>
+            <button type="button" onClick={() => setModo("eliminar")} className={claseAccionIcono(true)}
+              aria-label={`Eliminar reconocimiento de ${persona}`} title="Eliminar">
+              <Icono d={ICONOS.eliminar} />
+            </button>
+          </>
+        ) : <ResultadoOficial />}
       </td>
     </tr>
   );
