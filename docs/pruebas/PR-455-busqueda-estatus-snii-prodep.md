@@ -115,3 +115,19 @@ Archivo temporal `src/modules/reconocimientos/_revision455.test.ts`, borrado des
 - **Qué implementación del modal es la correcta:** #454 y #455 no se probaron una contra otra en pantalla.
 - **`npm run build`** local.
 - **Límite de esta revisión:** no es una revisión independiente. La aprobación en GitHub debe darla otra persona del equipo (D-006).
+
+## 7. Seguimiento (2026-11-28): cambios aplicados
+
+Por petición de @edelpinovs (I1), con Claude Code, se atendieron los hallazgos y se empujó `1e1381d` a la rama del PR (después de mezclar `origin/main`, que ya traía el #454). El dictamen pasa a **Aprobable**; falta la aprobación de otra persona (D-006).
+
+| Hallazgo | Qué se hizo |
+|---|---|
+| 1 (alto): modal duplicado con el #454 | Se restauraron `snii/formulario.tsx`, `formulario-campos.tsx`, `actions.ts`, `actions.test.ts`, `page.tsx` y `avisos-navegador.test.tsx` a su versión anterior. El modal es del #454, ya integrado; con la mezcla, el diff contra `main` son 8 archivos, todos de la búsqueda por estatus |
+| 2 (medio): descripción | Reescrita (título y cuerpo) con lo que cambia y lo que ya existía, y con la lista de comprobación bien marcada |
+| 3 (bajo): búsqueda amplia | `criteriosEstatusBusqueda` compara solo con la etiqueta visible y exige tres letras. Pruebas nuevas en `estatus.test.ts`: «e», «n» y «ve» no agregan nada; «venegas», «vigil», «vencedor» y «sinaloa» tampoco; las claves `verde`, `amarillo` y `rojo` no coinciden |
+| 4 (bajo): `<select>` y asteriscos | Eran del modal; pasan al #454 / #185 |
+| Menores | Bloque repetido unificado en `criteriosEstatusBusqueda`. Se conservó «código» en la marca de agua de SNII |
+
+**Decisión de diseño:** con tres letras, «ven» o «vig» siguen trayendo por vencer, vencido, vigente y sin vigencia, porque son el comienzo de esas etiquetas; un apellido completo ya no.
+
+**Verificación:** `npm test` (159 archivos, 1933 pruebas), `npm run lint` y `npm run typecheck` en verde sobre el PR mezclado con `main`. **No se probó:** las pantallas en el navegador y `npm run build` local (lo cubre el CI).
