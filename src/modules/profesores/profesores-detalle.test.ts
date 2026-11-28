@@ -29,6 +29,7 @@ const base: DatosDetalleProfesor = {
   reconocimientosProdep: 1,
   historialSnii: [],
   historialProdep: [],
+  acumulados: { snii: { aniosAcumulados: 0, renovaciones: 0 }, prodep: { aniosAcumulados: 0, renovaciones: 0 } },
   cuerpos: 2,
   liderazgos: 0,
   lgacs: 0,
@@ -125,6 +126,28 @@ describe("detalle de profesor", () => {
     expect(historialProdep[0]).toEqual({
       etiqueta: "Periodo 1",
       valor: "Inicio: 01 ene 2023 · Fin: 31 dic 2028 · Tipo: Renovación · Resultado: En reconsideración",
+    });
+  });
+
+  it("muestra años acumulados y renovaciones por programa, con «año» en singular", () => {
+    const acumulados = (snii: number, prodep: number, renSnii = 0, renProdep = 0) => ({
+      snii: { aniosAcumulados: snii, renovaciones: renSnii },
+      prodep: { aniosAcumulados: prodep, renovaciones: renProdep },
+    });
+    const valores = (datos: DatosDetalleProfesor) => Object.fromEntries(
+      (seccionesDetalleProfesor(datos).find((s) => s.titulo === "Años acumulados y renovaciones")?.campos ?? []).map((c) => [c.etiqueta, c.valor]),
+    );
+    expect(valores(base)).toEqual({
+      "Años acumulados en SNII": "0 años",
+      "Renovaciones SNII": "0",
+      "Años acumulados en PRODEP": "0 años",
+      "Renovaciones PRODEP": "0",
+    });
+    expect(valores({ ...base, acumulados: acumulados(1, 1.5, 2, 1) })).toEqual({
+      "Años acumulados en SNII": "1 año",
+      "Renovaciones SNII": "2",
+      "Años acumulados en PRODEP": "1.5 años",
+      "Renovaciones PRODEP": "1",
     });
   });
 });

@@ -3,6 +3,7 @@ import { admiteGoceDeSueldo, ETIQUETA_CONTRATACION, ETIQUETA_ESTATUS } from "./p
 import { ETIQUETAS_NIVEL_SNII, ETIQUETAS_PARTICIPACION_SNII, ETIQUETAS_RESULTADO_SNII } from "@/modules/reconocimientos/snii-listado";
 import { ETIQUETAS_RESULTADO_PRODEP, ETIQUETAS_TIPO_SOLICITUD_PRODEP } from "@/modules/reconocimientos/prodep";
 import { mostrarFechaPeriodo, type PeriodoProdepHistorial, type PeriodoSniiHistorial } from "@/modules/reconocimientos/historial";
+import { textoAnios, type AcumuladosProfesor } from "@/modules/reconocimientos/acumulados";
 
 // Detalle de solo lectura del directorio (issue 341). La página pide un profesor
 // y esta función arma las secciones; no consulta la base.
@@ -40,6 +41,7 @@ export type DatosDetalleProfesor = {
   reconocimientosProdep: number;
   historialSnii: PeriodoSniiHistorial[];
   historialProdep: PeriodoProdepHistorial[];
+  acumulados: AcumuladosProfesor;
   cuerpos: number;
   liderazgos: number;
   lgacs: number;
@@ -140,6 +142,15 @@ export function seccionesDetalleProfesor(datos: DatosDetalleProfesor): SeccionDe
             etiqueta: `Periodo ${indice + 1}`,
             valor: `Inicio: ${mostrarFechaPeriodo(periodo.inicio)} · Fin: ${mostrarFechaPeriodo(periodo.fin)} · Tipo: ${ETIQUETAS_TIPO_SOLICITUD_PRODEP[periodo.tipoSolicitud]} · Resultado: ${ETIQUETAS_RESULTADO_PRODEP[periodo.resultado]}`,
           })),
+    },
+    {
+      titulo: "Años acumulados y renovaciones",
+      campos: [
+        { etiqueta: "Años acumulados en SNII", valor: textoAnios(datos.acumulados.snii.aniosAcumulados) },
+        { etiqueta: "Renovaciones SNII", valor: String(datos.acumulados.snii.renovaciones) },
+        { etiqueta: "Años acumulados en PRODEP", valor: textoAnios(datos.acumulados.prodep.aniosAcumulados) },
+        { etiqueta: "Renovaciones PRODEP", valor: String(datos.acumulados.prodep.renovaciones) },
+      ],
     },
     {
       titulo: "Registro",
