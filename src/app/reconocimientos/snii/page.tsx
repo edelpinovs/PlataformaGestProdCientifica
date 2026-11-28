@@ -68,7 +68,7 @@ export default async function SniiPage({ searchParams }: PageProps<"/reconocimie
             columnas={COLUMNAS_SNII}
             errores={errores}
             etiquetaBusqueda="Buscar reconocimientos"
-            placeholder="Profesor, CVU, nivel, participación, resultado, estatus o fecha"
+            placeholder="Profesor, código, CVU, nivel, participación, resultado, estatus o fecha"
             filtros={[
               { clave: "nivel", etiqueta: "Nivel", opciones: NIVELES_SNII.map((valor) => ({ valor, texto: ETIQUETAS_NIVEL_SNII[valor] })) },
               {
