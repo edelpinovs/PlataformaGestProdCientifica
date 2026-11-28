@@ -103,3 +103,21 @@ Archivo temporal `src/modules/reconocimientos/_revision460.test.ts`, borrado des
 - **Con datos reales** ni con la base: las pruebas de `leerDetalleProfesor` simulan Prisma, y no se ejecutó la consulta de la sección con filas reales.
 - **`npm run build`** local.
 - **Límite de esta revisión:** no es una revisión independiente. La aprobación en GitHub debe darla otra persona del equipo (D-006).
+
+## 7. Seguimiento (2026-11-28): cambios aplicados
+
+Por petición de @edelpinovs (I1), con Claude Code, se atendieron los hallazgos y se empujó `920fecf` a la rama del PR, con `main` mezclado. Falta la aprobación de otra persona (D-006) y el visto bueno de @dpfuentes92 (M2).
+
+| Hallazgo | Qué se hizo |
+|---|---|
+| 1 (alto): choque con el #456 | Se borró la consulta repetida de `leerDetalleProfesor`; el cálculo usa la del #456. `typecheck` vuelve a pasar y el historial conserva `id` y `nivel` |
+| 2 (medio): sección armada en la página | `page.tsx` quedó igual que en `main`. `DatosDetalleProfesor` lleva `acumulados` y `seccionesDetalleProfesor` genera la sección, con prueba de sus textos. `leerDetalleProfesor` ya no usa un tipo local |
+| 3 (bajo): «1 años» | `textoAnios` («0 años», «1 año», «1.5 años», «0.33 años») con su prueba. `es-MX` usa el punto decimal |
+| 4 (bajo): reconsideración | Sin cambio de código; el criterio se explica en la descripción del PR para que la Coordinación lo confirme |
+| Menores | Descripción reescrita con las casillas bien marcadas y la pantalla declarada sin revisar |
+
+**Verificación:** `npm test` (161 archivos, 1945 pruebas), `npm run lint` y `npm run typecheck` en verde sobre el PR mezclado con `main`. **No se probó:** la pantalla en el navegador, la consulta con datos reales y `npm run build` local (lo cubre el CI; al momento de escribir esto, `verificar` seguía corriendo sobre `920fecf`).
+
+**Dictamen tras los cambios: Aprobable con comentarios**, a falta del resultado del CI de `920fecf`. Quedan abiertos: la revisión visual en claro, oscuro y celular; el visto bueno de M2; y confirmar con la Coordinación que «en reconsideración» no cuente.
+
+**Límite:** los cambios los aplicó I1 con un agente y esta nota la escribe el mismo agente: no es una revisión independiente.
