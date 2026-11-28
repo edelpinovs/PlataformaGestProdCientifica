@@ -20,6 +20,7 @@ import {
   type UsoProfesor,
 } from "@/modules/profesores/profesores";
 import type { DatosDetalleProfesor } from "@/modules/profesores/profesores-detalle";
+import { calcularAcumuladosProfesor } from "@/modules/reconocimientos/acumulados";
 import { ordenarPeriodosProdep, ordenarPeriodosSnii } from "@/modules/reconocimientos/historial";
 
 export type CampoProfesor =
@@ -324,6 +325,20 @@ export async function leerDetalleProfesor(id: number): Promise<DatosDetalleProfe
     },
   });
   if (!fila) return null;
+  const acumulados = calcularAcumuladosProfesor(
+    fila.reconocimientosSnii.map((reconocimiento) => ({
+      inicio: reconocimiento.inicio,
+      fin: reconocimiento.fin,
+      resultado: reconocimiento.resultado,
+      esRenovacion: reconocimiento.tipoParticipacion === "RENOVACION",
+    })),
+    fila.reconocimientosProdep.map((reconocimiento) => ({
+      inicio: reconocimiento.inicio,
+      fin: reconocimiento.fin,
+      resultado: reconocimiento.resultado,
+      esRenovacion: reconocimiento.tipoSolicitud === "RENOVACION",
+    })),
+  );
   return {
     codigo: fila.codigo,
     nombres: fila.nombres,
@@ -354,5 +369,6 @@ export async function leerDetalleProfesor(id: number): Promise<DatosDetalleProfe
     participaciones: fila._count.participaciones,
     autorias: fila._count.autorias,
     programas: fila._count.programas,
+    acumulados,
   };
 }
