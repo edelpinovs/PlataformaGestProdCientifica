@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { Prisma } from "@/generated/prisma/client";
+import type { EstadoAlta } from "@/components/modal-alta-logica";
 import { registrarAuditoria } from "@/lib/auditoria";
 import { requireModulo } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
@@ -178,7 +179,22 @@ async function guardarProdep(datos: ReconocimientoProdep, id?: number) {
 
 export async function registrarReconocimientoProdep(_: EstadoProdep, formData: FormData): Promise<EstadoProdep> {
   await requireModulo("reconocimientos");
+  return registrarProdepInterno(formData);
+}
 
+// D-214 (issue 457): el alta conserva el contrato de ModalAlta y no redirige.
+export async function registrarReconocimientoProdepEnModal(_: EstadoAlta, formData: FormData): Promise<EstadoAlta> {
+  await requireModulo("reconocimientos");
+  const resultado = await registrarProdepInterno(formData);
+  if (resultado.registrado) return { exito: "Se registró el reconocimiento PRODEP correctamente." };
+  return {
+    error: resultado.error ?? "No se pudo registrar el reconocimiento PRODEP. Revisa los datos e inténtalo de nuevo.",
+    campo: resultado.campo,
+    valores: resultado.valores,
+  };
+}
+
+async function registrarProdepInterno(formData: FormData): Promise<EstadoProdep> {
   const validacion = validar(formData);
   if (validacion.error) return validacion.error;
 
