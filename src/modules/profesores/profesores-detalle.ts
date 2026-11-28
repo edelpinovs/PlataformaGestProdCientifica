@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { admiteGoceDeSueldo, ETIQUETA_CONTRATACION, ETIQUETA_ESTATUS } from "./profesores";
+import { ETIQUETAS_NIVEL_SNII, ETIQUETAS_PARTICIPACION_SNII, ETIQUETAS_RESULTADO_SNII } from "@/modules/reconocimientos/snii-listado";
+import { ETIQUETAS_RESULTADO_PRODEP, ETIQUETAS_TIPO_SOLICITUD_PRODEP } from "@/modules/reconocimientos/prodep";
+import { mostrarFechaPeriodo, type PeriodoProdepHistorial, type PeriodoSniiHistorial } from "@/modules/reconocimientos/historial";
+import { textoAnios, type AcumuladosProfesor } from "@/modules/reconocimientos/acumulados";
 
 // Detalle de solo lectura del directorio (issue 341). La página pide un profesor
 // y esta función arma las secciones; no consulta la base.
@@ -35,6 +39,9 @@ export type DatosDetalleProfesor = {
   perfil: boolean;
   reconocimientosSnii: number;
   reconocimientosProdep: number;
+  historialSnii: PeriodoSniiHistorial[];
+  historialProdep: PeriodoProdepHistorial[];
+  acumulados: AcumuladosProfesor;
   cuerpos: number;
   liderazgos: number;
   lgacs: number;
@@ -116,6 +123,33 @@ export function seccionesDetalleProfesor(datos: DatosDetalleProfesor): SeccionDe
         { etiqueta: "Autorías", valor: String(datos.autorias) },
         { etiqueta: "Programas educativos", valor: String(datos.programas) },
         { etiqueta: "Perfil de acceso", valor: datos.perfil ? "Sí" : "No" },
+      ],
+    },
+    {
+      titulo: "Historial SNII",
+      campos: datos.historialSnii.length === 0
+        ? [{ etiqueta: "Historial", valor: "No hay historial SNII registrado." }]
+        : datos.historialSnii.map((periodo, indice) => ({
+            etiqueta: `Periodo ${indice + 1}`,
+            valor: `Inicio: ${mostrarFechaPeriodo(periodo.inicio)} · Fin: ${mostrarFechaPeriodo(periodo.fin)} · Nivel: ${ETIQUETAS_NIVEL_SNII[periodo.nivel]} · Participación: ${ETIQUETAS_PARTICIPACION_SNII[periodo.tipoParticipacion]} · Resultado: ${ETIQUETAS_RESULTADO_SNII[periodo.resultado]}`,
+          })),
+    },
+    {
+      titulo: "Historial PRODEP",
+      campos: datos.historialProdep.length === 0
+        ? [{ etiqueta: "Historial", valor: "No hay historial PRODEP registrado." }]
+        : datos.historialProdep.map((periodo, indice) => ({
+            etiqueta: `Periodo ${indice + 1}`,
+            valor: `Inicio: ${mostrarFechaPeriodo(periodo.inicio)} · Fin: ${mostrarFechaPeriodo(periodo.fin)} · Tipo: ${ETIQUETAS_TIPO_SOLICITUD_PRODEP[periodo.tipoSolicitud]} · Resultado: ${ETIQUETAS_RESULTADO_PRODEP[periodo.resultado]}`,
+          })),
+    },
+    {
+      titulo: "Años acumulados y renovaciones",
+      campos: [
+        { etiqueta: "Años acumulados en SNII", valor: textoAnios(datos.acumulados.snii.aniosAcumulados) },
+        { etiqueta: "Renovaciones SNII", valor: String(datos.acumulados.snii.renovaciones) },
+        { etiqueta: "Años acumulados en PRODEP", valor: textoAnios(datos.acumulados.prodep.aniosAcumulados) },
+        { etiqueta: "Renovaciones PRODEP", valor: String(datos.acumulados.prodep.renovaciones) },
       ],
     },
     {

@@ -61,3 +61,9 @@ export function calcularAcumuladosProfesor(
     prodep: calcularPrograma(prodep),
   };
 }
+
+/** «1 año», «1,5 años», «0 años»: el plural en español y hasta dos decimales (es-MX). */
+export function textoAnios(anios: number): string {
+  const numero = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2 }).format(anios);
+  return `${numero} ${anios === 1 ? "año" : "años"}`;
+}
