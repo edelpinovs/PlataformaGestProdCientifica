@@ -63,11 +63,15 @@ export default async function ProdepPage({ searchParams }: PageProps<"/reconocim
     <Marco correo={perfil.correo} rol={perfil.rol} activo="reconocimientos" titulo="Reconocimiento PRODEP"
       volver={{ href: "/reconocimientos", texto: "Reconocimientos" }}>
       {mensaje && <Aviso tipo="exito">{mensaje}</Aviso>}
-      <Panel titulo="Registrar reconocimiento" descripcion="Solo se admiten profesores con contratación de Tiempo Completo.">
+      {/* D-214 (issue 457): el alta se abre en un modal, como SNII. */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="rounded-full bg-marca-suave px-3 py-1 text-xs font-medium text-marca">
+          {new Intl.NumberFormat("es-MX").format(total)} {hayFiltrosActivos(consulta) ? "coinciden" : "registrados"}
+        </span>
         {profesores.length === 0
           ? <EstadoVacio>Registra primero un profesor de Tiempo Completo para agregar un reconocimiento PRODEP.</EstadoVacio>
           : <FormularioProdep profesores={opcionesProfesores} />}
-      </Panel>
+      </div>
       <Panel titulo={`Reconocimientos registrados (${total})`}>
         <div className="flex flex-col gap-4">
           <BarraListado
