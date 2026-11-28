@@ -131,3 +131,40 @@ Por petición de @edelpinovs (I1), con Claude Code, se atendieron los hallazgos 
 **Decisión de diseño:** con tres letras, «ven» o «vig» siguen trayendo por vencer, vencido, vigente y sin vigencia, porque son el comienzo de esas etiquetas; un apellido completo ya no.
 
 **Verificación:** `npm test` (159 archivos, 1933 pruebas), `npm run lint` y `npm run typecheck` en verde sobre el PR mezclado con `main`. **No se probó:** las pantallas en el navegador y `npm run build` local (lo cubre el CI).
+
+## 8. Segunda revisión (2026-11-28): ¿es aprobable?
+
+Revisión del estado actual del PR, `1e1381d` (cuatro commits: el original de @Ared11 y tres de I1 con Claude Code). Se mezcló con `main` en una carpeta aparte y se volvió a probar.
+
+| Verificación | Resultado |
+|---|---|
+| `npm test` | Correcto: 159 archivos, 1933 pruebas |
+| `npm run lint` | Correcto |
+| `npm run typecheck` | Correcto |
+| CI de GitHub (`verificar`) y vista previa de Vercel | Correctos sobre `1e1381d` |
+| Mezcla con `main` | Sin conflictos; el diff contra `main` son 8 archivos, todos de la búsqueda por estatus y dos marcas de agua |
+| Simulacro con el #456 y con el #460 (los otros PR abiertos de M3) | Sin conflictos |
+| `npm run build` local | **No lo corrí** (lo cubre el CI) |
+
+**Lo que se comprobó**
+
+- **El modal salió del PR.** Ya no toca `snii/formulario*.tsx`, `snii/actions*.ts` ni `avisos-navegador.test.tsx`; el modal es el del #454, integrado. No quedan dos implementaciones.
+- **La búsqueda por estatus hace lo que dice.** `criteriosEstatusBusqueda` compara solo con la etiqueta visible, pide tres letras y reutiliza `condicionEstatus`; SNII y PRODEP la usan con una sola línea. Sus pruebas cubren las cuatro etiquetas, las claves internas, los textos cortos y los apellidos completos.
+- **Los hallazgos 1 a 3 y los menores quedan atendidos** (apartado 7). El hallazgo 4 era del modal y pasa al #454 / #185.
+- **Cumple lo que pide el #247**, salvo la revisión visual: ambos listados buscan en lo que muestran, incluido el estatus; el estado vive en la URL y se valida con Zod; las columnas y los campos de búsqueda están declarados en `src/modules/reconocimientos/` con su prueba; solo datos ficticios.
+
+**Prueba de revisión (R2).** Archivo temporal, borrado después. `criteriosEstatusBusqueda` con fragmentos de tres letras o más:
+
+| Texto | Criterios que agrega |
+|---|---|
+| `por`, `ent`, `ido`, `cer`, `sin` | 1 (Por vencer, Vigente, Vencido, Por vencer y Sin vigencia, respectivamente) |
+| `vig`, `ven`, `gen` | 2 |
+| `ver`, `portillo`, `clemente`, `lopez` | 0 |
+
+**Dictamen: Aprobable con comentarios.** No encontré nada que impida integrarlo. Quedan tres comentarios, ninguno bloqueante:
+
+1. **Un fragmento de tres letras sigue trayendo un estatus** (`por`, `ent`, `gen`). Es lo esperado cuando se escribe el comienzo de «Por vencer», «Vigente» o «Sin vigencia», pero también ocurre al teclear las tres primeras letras de un apellido (por ejemplo «Por…» antes de terminar «Porras»). Con el apellido completo desaparece. Se anotó como decisión de diseño; si molesta, basta subir el mínimo o exigir la etiqueta exacta.
+2. **Falta la revisión visual** en tema claro, oscuro y celular, que el #247 pide. Cambian dos marcas de agua que ahora son largas («Profesor, código, CVU, nivel, participación, resultado, estatus o fecha») y se pueden cortar en celular; no se vio.
+3. **La aprobación debe darla otra persona** (D-006). Tres de los cuatro commits son de I1 con un agente, así que quien apruebe no debería ser I1 y conviene que sea alguien distinto del autor original, como pide el #248 con I3 (@Ared11) para este tema.
+
+**Límite de esta revisión:** la hace un agente a petición de @edelpinovs (I1), la misma persona que aplicó los cambios con otro agente. No es una revisión independiente.
