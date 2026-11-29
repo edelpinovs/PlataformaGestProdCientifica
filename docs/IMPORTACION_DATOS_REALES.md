@@ -460,6 +460,8 @@ Código en `scripts/importar-cuerpos.ts` y `scripts/lib/importar-cuerpos.ts`; la
 
 > **Con F6 sin Perfiles PRODEP, F7 no crea ningún CA.** La base no tiene PRODEP de personas reales (los 10 que existen son de demostración) y D-109 exige que el primer integrante lo tenga. Los 55 integrantes que quedan fallan **solo** por esa regla. Estimación en solo lectura, suponiendo PRODEP vigente para todos (no es un valor aprobado): se crearían los 17 CA (3 consolidados, 7 en consolidación y 7 en formación), 55 integrantes, 15 con líder asignado y las 32 LGAC. F7 depende de que se resuelva F6 (tipo de solicitud e historial, D-285, D-295, D-296) o de una decisión nueva sobre D-109.
 
+> **D-309 (2026-11-29) destraba F7.** El equipo acordó que en esta carga no se exige PRODEP vigente al primer integrante: es una excepción a D-109 solo para la importación, y la pantalla la sigue exigiendo en las altas nuevas. F7 ya no depende de F6. Falta ajustar `scripts/lib/importar-cuerpos.ts` para aplicar la excepción, volver a simular y anotar aquí los conteos nuevos ([#359](https://github.com/edelpinovs/PlataformaGestProdCientifica/issues/359)).
+
 Aún **no se ha aplicado** en la base compartida ni se ha hecho el ensayo local (aplazado); tampoco se ha visto la pantalla de Cuerpos Académicos (detalle, líder e integrantes).
 
 ## Cierre de la importación 2027 (F9)
