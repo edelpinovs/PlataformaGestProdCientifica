@@ -1,6 +1,6 @@
 # Issue #279: estado del sistema ampliado con el almacenamiento y las fuentes externas
 
-Fecha: 2026-11-30. Primera de las tres piezas que quedaban del #279 (las otras dos: reunir la configuración de fuentes y el escaneo manual por profesor o departamento). Hecha por I1 (`@edelpinovs`) con Claude Code. Solo toca Administración (M8); no cambia el esquema ni agrega dependencias.
+Fecha: 2026-11-28. Primera de las tres piezas que quedaban del #279 (las otras dos: reunir la configuración de fuentes y el escaneo manual por profesor o departamento). Hecha por I1 (`@edelpinovs`) con Claude Code. Solo toca Administración (M8); no cambia el esquema ni agrega dependencias.
 
 ## 1. Qué cambia
 
@@ -17,7 +17,7 @@ Los puntos del #279 que cubre esta pieza: *conexión a Storage y a las fuentes e
 ### Decisiones de diseño
 
 - **Las fuentes se comprueban al abrir la página**, igual que la base. Cuesta tres peticiones por visita, que solo hace quien administra. Si la visita se vuelve frecuente, conviene pasarlas a un botón «Comprobar».
-- **Se eligieron las consultas más livianas.** Crossref se comprueba con `/types` y no con `/works?rows=0`, porque esta última tardó entre 1,8 y 2,8 s en la medición del 2026-11-30 y quedaba cerca del límite; `/types` tardó 0,37 s. OpenAlex y ORCID tardaron entre 0,3 y 0,5 s.
+- **Se eligieron las consultas más livianas.** Crossref se comprueba con `/types` y no con `/works?rows=0`, porque esta última tardó entre 1,8 y 2,8 s en la medición del 2026-11-28 y quedaba cerca del límite; `/types` tardó 0,37 s. OpenAlex y ORCID tardaron entre 0,3 y 0,5 s.
 - **Que una fuente conteste con error no la marca «sin conexión»:** se marca «No responde» y el detalle dice el código, para distinguir un 503 de que no haya red.
 
 ## 2. Pruebas automáticas
