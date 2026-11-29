@@ -27,6 +27,9 @@ const base: DatosDetalleProfesor = {
   perfil: false,
   reconocimientosSnii: 0,
   reconocimientosProdep: 1,
+  historialSnii: [],
+  historialProdep: [],
+  acumulados: { snii: { aniosAcumulados: 0, renovaciones: 0 }, prodep: { aniosAcumulados: 0, renovaciones: 0 } },
   cuerpos: 2,
   liderazgos: 0,
   lgacs: 0,
@@ -81,5 +84,70 @@ describe("detalle de profesor", () => {
     expect(secciones[1]?.campos[1]?.valor).toBe("Doctorado (DR)");
     expect(secciones[2]?.campos.find((c) => c.etiqueta === "ORCID")?.valor).toBe("0000-0000-0000-000X");
     expect(secciones[3]?.campos.find((c) => c.etiqueta === "Perfil de acceso")?.valor).toBe("Sí");
+  });
+
+  it("muestra estados vacíos en español para los historiales sin registros", () => {
+    const secciones = seccionesDetalleProfesor(base);
+    expect(secciones.find((seccion) => seccion.titulo === "Historial SNII")?.campos[0]?.valor)
+      .toBe("No hay historial SNII registrado.");
+    expect(secciones.find((seccion) => seccion.titulo === "Historial PRODEP")?.campos[0]?.valor)
+      .toBe("No hay historial PRODEP registrado.");
+  });
+
+  it("muestra fechas, nivel o tipo y resultado de cada periodo", () => {
+    const secciones = seccionesDetalleProfesor({
+      ...base,
+      historialSnii: [{
+        id: 1,
+        nivel: "NIVEL_2",
+        tipoParticipacion: "RENOVACION",
+        resultado: "APROBADO",
+        inicio: new Date("2024-01-01T00:00:00.000Z"),
+        fin: new Date("2026-12-31T00:00:00.000Z"),
+      }],
+      historialProdep: [{
+        id: 2,
+        tipoSolicitud: "RENOVACION",
+        resultado: "EN_RECONSIDERACION",
+        inicio: new Date("2023-01-01T00:00:00.000Z"),
+        fin: new Date("2028-12-31T00:00:00.000Z"),
+      }],
+    });
+
+    const historialSnii = secciones.find((seccion) => seccion.titulo === "Historial SNII")?.campos ?? [];
+    expect(historialSnii).toHaveLength(1);
+    expect(historialSnii[0]).toEqual({
+      etiqueta: "Periodo 1",
+      valor: "Inicio: 01 ene 2024 · Fin: 31 dic 2026 · Nivel: Nivel 2 · Participación: Renovación · Resultado: Aprobado",
+    });
+
+    const historialProdep = secciones.find((seccion) => seccion.titulo === "Historial PRODEP")?.campos ?? [];
+    expect(historialProdep).toHaveLength(1);
+    expect(historialProdep[0]).toEqual({
+      etiqueta: "Periodo 1",
+      valor: "Inicio: 01 ene 2023 · Fin: 31 dic 2028 · Tipo: Renovación · Resultado: En reconsideración",
+    });
+  });
+
+  it("muestra años acumulados y renovaciones por programa, con «año» en singular", () => {
+    const acumulados = (snii: number, prodep: number, renSnii = 0, renProdep = 0) => ({
+      snii: { aniosAcumulados: snii, renovaciones: renSnii },
+      prodep: { aniosAcumulados: prodep, renovaciones: renProdep },
+    });
+    const valores = (datos: DatosDetalleProfesor) => Object.fromEntries(
+      (seccionesDetalleProfesor(datos).find((s) => s.titulo === "Años acumulados y renovaciones")?.campos ?? []).map((c) => [c.etiqueta, c.valor]),
+    );
+    expect(valores(base)).toEqual({
+      "Años acumulados en SNII": "0 años",
+      "Renovaciones SNII": "0",
+      "Años acumulados en PRODEP": "0 años",
+      "Renovaciones PRODEP": "0",
+    });
+    expect(valores({ ...base, acumulados: acumulados(1, 1.5, 2, 1) })).toEqual({
+      "Años acumulados en SNII": "1 año",
+      "Renovaciones SNII": "2",
+      "Años acumulados en PRODEP": "1.5 años",
+      "Renovaciones PRODEP": "1",
+    });
   });
 });

@@ -5,7 +5,9 @@ import { redirect, RedirectType } from "next/navigation";
 import type { EstadoAlta } from "@/components/modal-alta-logica";
 import { Prisma } from "@/generated/prisma/client";
 import { requireModulo } from "@/lib/auth/session";
+import { registrarAuditoria } from "@/lib/auditoria";
 import { prisma } from "@/lib/prisma";
+import { eventoAuditoria, resumenEliminacion } from "@/modules/administracion/auditoria";
 import {
   altaIntegrante,
   nombreProfesor,
@@ -226,7 +228,7 @@ export async function quitarIntegrante(
   _: EstadoFilaIntegrante,
   formData: FormData,
 ): Promise<EstadoFilaIntegrante> {
-  await requireModulo("cuerpos-academicos");
+  const actor = await requireModulo("cuerpos-academicos");
 
   const cuerpoId = leerProfesorId(formData, "cuerpoId");
   const profesorId = leerProfesorId(formData, "id");
@@ -237,16 +239,31 @@ export async function quitarIntegrante(
   if (motivo) return { error: motivo };
 
   const nombre = integrantes.find((i) => i.profesorId === profesorId)?.nombre ?? "integrante";
-  const cuerpo = await prisma.cuerpoAcademico.findUnique({
-    where: { id: cuerpoId },
-    select: { liderId: true },
-  });
+  const [cuerpo, profesor] = await Promise.all([
+    prisma.cuerpoAcademico.findUnique({
+      where: { id: cuerpoId },
+      select: { clave: true, liderId: true },
+    }),
+    prisma.profesor.findUnique({ where: { id: profesorId }, select: { codigo: true } }),
+  ]);
   const eraLider = cuerpo?.liderId === profesorId;
+  const clave = cuerpo?.clave ?? String(cuerpoId);
+  const identificador = profesor?.codigo ? `con código ${profesor.codigo}` : `con id ${profesorId}`;
 
   try {
     await prisma.$transaction(async (tx) => {
       const { count } = await tx.integranteCa.deleteMany({ where: { cuerpoId, profesorId } });
       if (count === 0) throw new Error("NO_INTEGRANTE");
+      await registrarAuditoria(
+        tx,
+        eventoAuditoria(
+          "registro.eliminado",
+          actor,
+          { tipo: "IntegranteCa", id: `${cuerpoId}-${profesorId}` },
+          resumenEliminacion("al integrante", `${identificador} del cuerpo académico «${clave}»`),
+          "cuerpos-academicos",
+        ),
+      );
       await tx.cuerpoAcademico.updateMany({
         where: { id: cuerpoId, liderId: profesorId },
         data: { liderId: null },
@@ -432,16 +449,34 @@ export async function editarLgac(_: EstadoFilaLgac, formData: FormData): Promise
 
 // #59: elimina la LGAC del CA.
 export async function eliminarLgac(_: EstadoFilaLgac, formData: FormData): Promise<EstadoFilaLgac> {
-  await requireModulo("cuerpos-academicos");
+  const actor = await requireModulo("cuerpos-academicos");
 
   const id = idDeFormulario(formData);
   const cuerpoId = leerProfesorId(formData, "cuerpoId");
   if (!id || !cuerpoId) return { error: NO_LGAC };
 
-  const actual = await prisma.lgac.findFirst({ where: { id, cuerpoId }, select: { nombre: true } });
+  const actual = await prisma.lgac.findFirst({
+    where: { id, cuerpoId },
+    select: { nombre: true, cuerpo: { select: { clave: true } } },
+  });
   if (!actual) return { error: NO_LGAC };
 
-  const { count } = await prisma.lgac.deleteMany({ where: { id, cuerpoId } });
+  const count = await prisma.$transaction(async (tx) => {
+    const borrado = await tx.lgac.deleteMany({ where: { id, cuerpoId } });
+    if (borrado.count > 0) {
+      await registrarAuditoria(
+        tx,
+        eventoAuditoria(
+          "registro.eliminado",
+          actor,
+          { tipo: "Lgac", id: String(id) },
+          resumenEliminacion("la LGAC", `${id} del cuerpo académico «${actual.cuerpo.clave}»`),
+          "cuerpos-academicos",
+        ),
+      );
+    }
+    return borrado.count;
+  });
   if (count === 0) return { error: NO_LGAC };
 
   revalidatePath(ruta(cuerpoId));

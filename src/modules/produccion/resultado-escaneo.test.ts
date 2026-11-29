@@ -112,6 +112,28 @@ describe("Presentación segura del resultado del escaneo", () => {
     expect(presentarResultadoEscaneo("FALLIDO", null)).toMatchObject({ autoriasNuevas: 0, profesorUnico: undefined });
   });
 
+  it("revisión del #417: si no se consultó ninguna fuente no dice «Escaneo finalizado»", () => {
+    const resultado = presentarResultadoEscaneo("COMPLETADO", sinOrcid([
+      { profesorId: 1, fuente: "ORCID", estado: "SIN_IDENTIFICADOR", cantidad: 0 },
+      { profesorId: 1, fuente: "OPENALEX", estado: "SIN_IDENTIFICADOR", cantidad: 0 },
+    ]));
+    expect(resultado?.tipo).toBe("aviso");
+    expect(resultado?.mensaje).toBe("No se consultó ninguna fuente: faltan los identificadores de las fuentes elegidas. Regístralos en Profesores y vuelve a buscar.");
+    // Basta con que una fuente se consultara para que sí haya un resultado.
+    expect(presentarResultadoEscaneo("COMPLETADO", sinOrcid([
+      { profesorId: 1, fuente: "ORCID", estado: "SIN_IDENTIFICADOR", cantidad: 0 },
+      { profesorId: 1, fuente: "SCOPUS", estado: "COMPLETADA", cantidad: 2 },
+    ]))?.mensaje).toMatch(/^Escaneo finalizado./);
+  });
+
+  it("revisión del #397: avisa cuántas obras recibidas no se pudieron leer", () => {
+    const una = datos(2); una.resumen = { ...una.resumen, obrasIlegibles: 1 };
+    expect(presentarResultadoEscaneo("COMPLETADO", una)?.mensaje).toContain("1 obra recibida no se pudo leer y se omitió.");
+    const varias = datos(2); varias.resumen = { ...varias.resumen, obrasIlegibles: 3 };
+    expect(presentarResultadoEscaneo("COMPLETADO", varias)?.mensaje).toContain("3 obras recibidas no se pudieron leer y se omitieron.");
+    expect(presentarResultadoEscaneo("COMPLETADO", datos(2))?.mensaje).not.toContain("no se pudo leer");
+  });
+
   it("#279: explica una búsqueda cancelada y conserva lo guardado", () => {
     const resultado = presentarResultadoEscaneo("CANCELADO", datos(2));
     expect(resultado?.tipo).toBe("aviso");

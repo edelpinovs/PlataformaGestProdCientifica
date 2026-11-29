@@ -4,6 +4,7 @@ import { consultarOpenAlex, mapearObraOpenAlex, mapearTipoOpenAlex } from "./ope
 import { consultarOrcid, mapearObraOrcid, mapearTipoOrcid } from "./orcid";
 import { enriquecerLoteConCrossref, requiereEnriquecimientoAutores } from "./crossref";
 import type { PublicacionCandidata } from "../tipos";
+import { ejecutarEscaneo } from "../escaneo";
 
 // Solo para el #396: un DOI marcado simula una entrada cuya lectura lanza una excepción.
 const DOI_QUE_ROMPE = "10.0000/entrada.ilegible";
@@ -88,6 +89,13 @@ describe("conectores de fuentes externas (RF-020)", () => {
       expect(resultado?.anio).toBe(2024);
     });
 
+    it("con ISSN e ISBN, un libro guarda el ISBN y un artículo el ISSN", () => {
+      const ambos = { "prism:issn": "1234-5678", "prism:isbn": [{ "$": "978-0-000-00000-2" }], "dc:title": "Obra ficticia" };
+      expect(mapearEntradaScopus({ ...ambos, subtypeDescription: "Book" }, 1)?.isbnIssn).toBe("9780000000002");
+      expect(mapearEntradaScopus({ ...ambos, subtypeDescription: "Book Chapter" }, 1)?.isbnIssn).toBe("9780000000002");
+      expect(mapearEntradaScopus({ ...ambos, subtypeDescription: "Article" }, 1)?.isbnIssn).toBe("12345678");
+    });
+
     it("textoScopus acepta texto, número, objeto con «$» y listas, y deja vacío lo demás", () => {
       expect(textoScopus("  Revista   ficticia ")).toBe("Revista ficticia");
       expect(textoScopus(12)).toBe("12");
@@ -110,6 +118,7 @@ describe("conectores de fuentes externas (RF-020)", () => {
       const r = await consultarScopus({ id: 1, scopusId: "57200000000" }, 2024, "clave-ficticia");
       expect(r.error).toBeUndefined();
       expect(r.publicaciones.map((p) => p.titulo)).toEqual(["Obra ficticia A", "Libro ficticio de prueba"]);
+      expect(r.omitidas).toBe(1);
     });
 
     it("3b. Scopus: un profesor con 150 obras devuelve las 150 paginadas", async () => {
@@ -222,6 +231,15 @@ describe("conectores de fuentes externas (RF-020)", () => {
       const r = await consultarOpenAlex({ id: 1, orcid: "0000-0001-2345-6789" });
       expect(r.publicaciones).toHaveLength(150);
     });
+
+    it("revisión del #397: una obra ilegible se omite, se cuenta y no se pierde el resto", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => respuestaJson({ meta: { next_cursor: null },
+        results: [{ title: "Obra ficticia A" }, { title: "Obra ficticia ilegible", doi: DOI_QUE_ROMPE }, null, { title: "Obra ficticia B" }] })));
+      const r = await consultarOpenAlex({ id: 1, orcid: "0000-0001-2345-6789" });
+      expect(r.publicaciones.map((p) => p.titulo)).toEqual(["Obra ficticia A", "Obra ficticia B"]);
+      expect(r.omitidas).toBe(1);
+      expect(r.error).toBeUndefined();
+    });
   });
 
   describe("conector ORCID", () => {
@@ -295,6 +313,19 @@ describe("conectores de fuentes externas (RF-020)", () => {
       const r = await consultarOrcid({ id: 1, orcid: "0000-0001-2345-6789" }, 2024);
       expect(r.publicaciones.map((p) => p.titulo)).toEqual(["Obra de 2024"]);
     });
+
+    it("revisión del #397: una obra cuyas representaciones no se leen se cuenta; si otra representación sirve, no", async () => {
+      const resumen = (titulo: string, doi?: string) => ({ title: { title: { value: titulo } }, type: "journal-article",
+        ...(doi ? { "external-ids": { "external-id": [{ "external-id-type": "doi", "external-id-value": doi }] } } : {}) });
+      vi.stubGlobal("fetch", vi.fn(async () => respuestaJson({ group: [
+        { "work-summary": [resumen("Obra ficticia A")] },
+        { "work-summary": [resumen("Obra ficticia ilegible", DOI_QUE_ROMPE)] },
+        { "work-summary": [resumen("Representación ilegible", DOI_QUE_ROMPE), resumen("Obra ficticia B")] },
+      ] })));
+      const r = await consultarOrcid({ id: 1, orcid: "0000-0001-2345-6789" });
+      expect(r.publicaciones.map((p) => p.titulo)).toEqual(["Obra ficticia A", "Obra ficticia B"]);
+      expect(r.omitidas).toBe(1);
+    });
   });
 
   describe("conector Crossref · enriquecimiento de autores (RF-020)", () => {
@@ -356,5 +387,57 @@ describe("conectores de fuentes externas (RF-020)", () => {
       expect(lote[1].autoresTexto).toBe("Autor, A.; Autor, B."); // sin cambio
       expect(lote[2].autoresTexto).toBe("García, María.");       // sin cambio
     });
+  });
+});
+
+// Revisión del #475: el escaneo por rango llama al conector una vez por año; ORCID recibe todas las obras del
+// perfil en cada llamada, así que su conteo de obras ilegibles no se suma por año. Datos ficticios.
+describe("obras ilegibles en un escaneo por rango de años (revisión del #475)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const repo = () => ({
+    obtenerProfesores: vi.fn().mockResolvedValue([{ id: 1, nombres: "Persona", apellidos: "Ficticia", orcid: "0000-0001-2345-6789", scholarId: null, scopusId: null }]),
+    buscarPorDoi: vi.fn(), buscarSimilares: vi.fn(), persistirOActualizar: vi.fn().mockResolvedValue(10),
+    vincularAutoria: vi.fn().mockResolvedValue(true), obtenerUltimoCorte: vi.fn().mockResolvedValue(null), registrarCorte: vi.fn(),
+  });
+  const resumenOrcid = (titulo: string, doi?: string) => ({ title: { title: { value: titulo } }, type: "journal-article",
+    ...(doi ? { "external-ids": { "external-id": [{ "external-id-type": "doi", "external-id-value": doi }] } } : {}) });
+
+  it("ORCID cuenta una obra ilegible una sola vez aunque el rango tenga varios años", async () => {
+    const fetchOrcid = vi.fn(async () => respuestaJson({ group: [
+      { "work-summary": [resumenOrcid("Obra ficticia A")] },
+      { "work-summary": [resumenOrcid("Obra ficticia ilegible", DOI_QUE_ROMPE)] },
+    ] }));
+    vi.stubGlobal("fetch", fetchOrcid);
+    const unAnio = await ejecutarEscaneo({ fuentes: ["ORCID"], rango: { desde: "2020-01-01", hasta: "2020-12-31" } }, repo() as never);
+    const cuatroAnios = await ejecutarEscaneo({ fuentes: ["ORCID"], rango: { desde: "2020-01-01", hasta: "2023-12-31" } }, repo() as never);
+    expect(unAnio.obrasIlegibles).toBe(1);
+    expect(cuatroAnios.obrasIlegibles).toBe(1);
+  });
+
+  it("ORCID con dos obras ilegibles distintas cuenta dos, no una por año", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => respuestaJson({ group: [
+      { "work-summary": [resumenOrcid("Ilegible 1", DOI_QUE_ROMPE)] },
+      { "work-summary": [resumenOrcid("Ilegible 2", DOI_QUE_ROMPE)] },
+    ] })));
+    const r = await ejecutarEscaneo({ fuentes: ["ORCID"], rango: { desde: "2021-01-01", hasta: "2023-12-31" } }, repo() as never);
+    expect(r.obrasIlegibles).toBe(2);
+  });
+
+  it("OpenAlex pide las obras de cada año, así que sus ilegibles de años distintos sí se suman", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const anio = decodeURIComponent(String(url)).match(/publication_year:(d{4})/)?.[1];
+      return respuestaJson({ meta: { next_cursor: null }, results: [
+        { title: `Obra ficticia ${anio}` }, { title: `Ilegible ${anio}`, doi: DOI_QUE_ROMPE },
+      ] });
+    }));
+    const r = await ejecutarEscaneo({ fuentes: ["OPENALEX"], rango: { desde: "2020-01-01", hasta: "2023-12-31" } }, repo() as never);
+    expect(r.obrasIlegibles).toBe(4);
+  });
+
+  it("sin obras ilegibles el resumen no trae el conteo", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => respuestaJson({ group: [{ "work-summary": [resumenOrcid("Obra ficticia A")] }] })));
+    const r = await ejecutarEscaneo({ fuentes: ["ORCID"], rango: { desde: "2020-01-01", hasta: "2022-12-31" } }, repo() as never);
+    expect(r.obrasIlegibles).toBeUndefined();
   });
 });

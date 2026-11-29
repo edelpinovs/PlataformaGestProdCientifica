@@ -18,7 +18,7 @@ import { analizarBusqueda, LIMITE_DETALLE, textoDuracion } from "@/modules/produ
 import { ETIQUETAS_TIPO, RUTA_PUBLICACIONES } from "@/modules/produccion/consulta";
 import { NavegacionProduccion } from "../navegacion-produccion";
 import { puedeEscanear } from "@/modules/produccion/permisos";
-import { SIN_DEPARTAMENTO, textoDepartamento } from "@/modules/produccion/departamento";
+import { fraseDepartamento, SIN_DEPARTAMENTO } from "@/modules/produccion/departamento";
 
 function EstadoBusqueda({ estado, texto }: { estado: keyof typeof ESTADOS_HISTORIAL; texto: string }) {
   const tipo = TIPO_ESTADO_HISTORIAL[estado];
@@ -65,7 +65,10 @@ export default async function HistorialPage({ searchParams }: { searchParams: Pr
   const reintento = registro && datos.success && (registro.estado === "FALLIDO" || registro.estado === "CANCELADO") ? seleccionReintento(datos.data) : null;
   const datosDetalle: [string, string][] = registro ? [
     ["Inicio", fechaEscaneo(registro.creadoEn)],
-    ["Profesores", !datos.success ? "No registrado" : profesoresIds.length === 1 ? (unico ? nombreProfesor(unico) : `Profesor #${profesoresIds[0]}`) : `${profesoresIds.length} profesores activos${departamentoBusqueda ? ` (${textoDepartamento(departamentoBusqueda, departamento ? [departamento] : [])})` : ""}`],
+    // Una búsqueda por departamento se describe como tal aunque solo tuviera un profesor activo (revisión del PR 431).
+    ["Profesores", !datos.success ? "No registrado"
+      : departamentoBusqueda ? `${profesoresIds.length} ${profesoresIds.length === 1 ? "profesor activo" : "profesores activos"} ${fraseDepartamento(departamentoBusqueda, departamento ? [departamento] : [])}`
+        : profesoresIds.length === 1 ? (unico ? nombreProfesor(unico) : `Profesor #${profesoresIds[0]}`) : `${profesoresIds.length} profesores activos`],
     ["Fuentes", datos.success && datos.data.fuentes?.length ? datos.data.fuentes.map((fuente) => NOMBRES_FUENTE[fuente]).join(", ") : "No registradas"],
     ["Periodo", !datos.success ? "No registrado" : rango ? textoRango(rango) : "Novedades desde la búsqueda anterior"],
     [registro.estado === "CANCELADO" ? "Cancelada" : "Terminó", fin ? fechaEscaneo(fin) : "Sin terminar"],

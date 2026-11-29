@@ -6,7 +6,9 @@ import type { EstadoFila } from "@/components/fila-editable";
 import type { EstadoAlta } from "@/components/modal-alta-logica";
 import { Prisma } from "@/generated/prisma/client";
 import { requireModulo } from "@/lib/auth/session";
+import { registrarAuditoria } from "@/lib/auditoria";
 import { prisma } from "@/lib/prisma";
+import { eventoAuditoria, resumenEliminacion } from "@/modules/administracion/auditoria";
 import {
   buscarDuplicadoProfesor,
   datosProfesor,
@@ -18,6 +20,8 @@ import {
   type UsoProfesor,
 } from "@/modules/profesores/profesores";
 import type { DatosDetalleProfesor } from "@/modules/profesores/profesores-detalle";
+import { calcularAcumuladosProfesor } from "@/modules/reconocimientos/acumulados";
+import { ordenarPeriodosProdep, ordenarPeriodosSnii } from "@/modules/reconocimientos/historial";
 
 export type CampoProfesor =
   | "codigo"
@@ -228,8 +232,9 @@ export async function editarProfesor(_: EstadoFila, formData: FormData): Promise
 }
 
 // #59: elimina un profesor solo si no tiene perfil, reconocimientos, producción u otras relaciones.
+// El borrado y su constancia van en la misma transacción: si la bitácora falla, el profesor sigue.
 export async function eliminarProfesor(_: EstadoFila, formData: FormData): Promise<EstadoFila> {
-  await requireModulo("profesores");
+  const actor = await requireModulo("profesores");
 
   const id = idDeFormulario(formData);
   if (!id) return { error: NO_EXISTE };
@@ -237,6 +242,7 @@ export async function eliminarProfesor(_: EstadoFila, formData: FormData): Promi
   const actual = await prisma.profesor.findUnique({
     where: { id },
     select: {
+      codigo: true,
       nombres: true,
       apellidos: true,
       perfil: { select: { id: true } },
@@ -251,7 +257,23 @@ export async function eliminarProfesor(_: EstadoFila, formData: FormData): Promi
 
   let borrados = 0;
   try {
-    ({ count: borrados } = await prisma.profesor.deleteMany({ where: { id, ...sinRelaciones } }));
+    // Interactiva: la constancia solo se escribe si el borrado quitó la fila. Un conteo de 0
+    // (alguien lo relacionó en ese instante) no deja un evento de un borrado que no ocurrió.
+    borrados = await prisma.$transaction(async (tx) => {
+      const resultado = await tx.profesor.deleteMany({ where: { id, ...sinRelaciones } });
+      if (resultado.count === 0) return 0;
+      await registrarAuditoria(
+        tx,
+        eventoAuditoria(
+          "registro.eliminado",
+          actor,
+          { tipo: "Profesor", id: String(id) },
+          resumenEliminacion("el profesor", actual.codigo),
+          "profesores",
+        ),
+      );
+      return resultado.count;
+    });
   } catch (e) {
     if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2003")) throw e;
   }
@@ -293,10 +315,30 @@ export async function leerDetalleProfesor(id: number): Promise<DatosDetalleProfe
       grado: { select: { nombre: true, nomenclatura: true } },
       departamento: { select: { nombre: true, division: { select: { nombre: true } } } },
       perfil: { select: { id: true } },
+      reconocimientosSnii: {
+        select: { id: true, nivel: true, tipoParticipacion: true, resultado: true, inicio: true, fin: true },
+      },
+      reconocimientosProdep: {
+        select: { id: true, tipoSolicitud: true, resultado: true, inicio: true, fin: true },
+      },
       _count: { select: seleccionDetalle },
     },
   });
   if (!fila) return null;
+  const acumulados = calcularAcumuladosProfesor(
+    fila.reconocimientosSnii.map((reconocimiento) => ({
+      inicio: reconocimiento.inicio,
+      fin: reconocimiento.fin,
+      resultado: reconocimiento.resultado,
+      esRenovacion: reconocimiento.tipoParticipacion === "RENOVACION",
+    })),
+    fila.reconocimientosProdep.map((reconocimiento) => ({
+      inicio: reconocimiento.inicio,
+      fin: reconocimiento.fin,
+      resultado: reconocimiento.resultado,
+      esRenovacion: reconocimiento.tipoSolicitud === "RENOVACION",
+    })),
+  );
   return {
     codigo: fila.codigo,
     nombres: fila.nombres,
@@ -319,11 +361,14 @@ export async function leerDetalleProfesor(id: number): Promise<DatosDetalleProfe
     perfil: fila.perfil !== null,
     reconocimientosSnii: fila._count.reconocimientosSnii,
     reconocimientosProdep: fila._count.reconocimientosProdep,
+    historialSnii: ordenarPeriodosSnii(fila.reconocimientosSnii),
+    historialProdep: ordenarPeriodosProdep(fila.reconocimientosProdep),
     cuerpos: fila._count.cuerposAcademicos,
     liderazgos: fila._count.cuerposLiderados,
     lgacs: fila._count.lgacs,
     participaciones: fila._count.participaciones,
     autorias: fila._count.autorias,
     programas: fila._count.programas,
+    acumulados,
   };
 }

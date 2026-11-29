@@ -3,6 +3,7 @@ import {
   consultarVigenciaProdep,
   editarReconocimientoProdep,
   registrarReconocimientoProdep,
+  registrarReconocimientoProdepEnModal,
 } from "./actions";
 
 const dobles = vi.hoisted(() => ({
@@ -91,6 +92,34 @@ describe("acciones de Perfil Deseable PRODEP", () => {
     await expect(registrarReconocimientoProdep({}, formulario())).rejects.toThrow("Sin permiso");
     expect(dobles.profesor.findUnique).not.toHaveBeenCalled();
   });
+  describe("alta en ModalAlta (D-214, issue 457)", () => {
+    it("devuelve exito al guardar sin redirigir", async () => {
+      const estado = await registrarReconocimientoProdepEnModal({}, formulario());
+
+      expect(dobles.reconocimientoProdep.create).toHaveBeenCalledOnce();
+      expect(estado).toEqual({ exito: "Se registró el reconocimiento PRODEP correctamente." });
+    });
+
+    it("conserva los datos y el campo de un error sin guardar", async () => {
+      dobles.profesor.findUnique.mockResolvedValue({ id: 7, tipoContratacion: "ASIGNATURA" });
+
+      const estado = await registrarReconocimientoProdepEnModal({}, formulario());
+
+      expect(dobles.reconocimientoProdep.create).not.toHaveBeenCalled();
+      expect(estado.exito).toBeUndefined();
+      expect(estado.campo).toBe("profesorId");
+      expect(estado.error).toMatch(/Tiempo Completo/);
+      expect(estado.valores).toMatchObject({ profesorId: "7", tipoSolicitud: expect.any(String), fechaInicio: expect.any(String) });
+    });
+
+    it("no hace nada sin permiso del módulo", async () => {
+      dobles.requireModulo.mockRejectedValue(new Error("Sin permiso"));
+
+      await expect(registrarReconocimientoProdepEnModal({}, formulario())).rejects.toThrow("Sin permiso");
+      expect(dobles.profesor.findUnique).not.toHaveBeenCalled();
+    });
+  });
+
   describe("periodos que no se traslapan (RF-011)", () => {
     const fecha = (dia: string) => new Date(`${dia}T00:00:00.000Z`);
     const otro = {

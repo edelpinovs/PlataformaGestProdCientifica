@@ -39,10 +39,28 @@ describe("acciones de fila de Reconocimientos con icono (issue 389)", () => {
     expect(html).not.toMatch(/>Editar<|>Eliminar</);
   });
 
-  it.each([["SNII", snii], ["PRODEP", prodep]])("%s: Editar sigue oculto en un registro que viene de una convocatoria", (_, fila) => {
+});
+
+// Issue 439 (D-107): una fila que viene de una convocatoria no ofrece Editar ni Eliminar y explica por
+// qué, también en celular, donde no hay `title`. Las capturadas a mano conservan las dos acciones.
+describe("filas de Reconocimientos que vienen de una convocatoria (issue 439)", () => {
+  beforeEach(() => vi.stubGlobal("React", React));
+  const EXPLICACION = "Viene del resultado oficial de una convocatoria; no se edita ni se elimina aquí.";
+
+  it.each([["SNII", snii], ["PRODEP", prodep]])("%s: sin Editar ni Eliminar y con «Resultado oficial» explicado", (_, fila) => {
     const html = fila(5);
     expect(html).not.toContain('title="Editar"');
+    expect(html).not.toContain('title="Eliminar"');
+    expect(html).toContain("Resultado oficial");
+    expect(html).toContain(`title="${EXPLICACION}"`);
+    expect(html).toMatch(new RegExp(`sm:hidden[^>]*>${EXPLICACION}<`));
+  });
+
+  it.each([["SNII", snii], ["PRODEP", prodep]])("%s: capturada a mano conserva Editar y Eliminar", (_, fila) => {
+    const html = fila(null);
+    expect(html).toContain('title="Editar"');
     expect(html).toContain('title="Eliminar"');
+    expect(html).not.toContain("Resultado oficial");
   });
 });
 

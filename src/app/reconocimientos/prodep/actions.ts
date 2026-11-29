@@ -3,8 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { Prisma } from "@/generated/prisma/client";
+import type { EstadoAlta } from "@/components/modal-alta-logica";
+import { registrarAuditoria } from "@/lib/auditoria";
 import { requireModulo } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
+import { eventoAuditoria } from "@/modules/administracion/auditoria";
+import { ENTIDAD_RECONOCIMIENTO, resumenEliminacionReconocimiento } from "@/modules/reconocimientos/auditoria";
 import {
   calcularVigenciaProdep,
   camposReconocimientoProdep,
@@ -175,7 +179,22 @@ async function guardarProdep(datos: ReconocimientoProdep, id?: number) {
 
 export async function registrarReconocimientoProdep(_: EstadoProdep, formData: FormData): Promise<EstadoProdep> {
   await requireModulo("reconocimientos");
+  return registrarProdepInterno(formData);
+}
 
+// D-214 (issue 457): el alta conserva el contrato de ModalAlta y no redirige.
+export async function registrarReconocimientoProdepEnModal(_: EstadoAlta, formData: FormData): Promise<EstadoAlta> {
+  await requireModulo("reconocimientos");
+  const resultado = await registrarProdepInterno(formData);
+  if (resultado.registrado) return { exito: "Se registró el reconocimiento PRODEP correctamente." };
+  return {
+    error: resultado.error ?? "No se pudo registrar el reconocimiento PRODEP. Revisa los datos e inténtalo de nuevo.",
+    campo: resultado.campo,
+    valores: resultado.valores,
+  };
+}
+
+async function registrarProdepInterno(formData: FormData): Promise<EstadoProdep> {
   const validacion = validar(formData);
   if (validacion.error) return validacion.error;
 
@@ -225,27 +244,51 @@ export async function editarReconocimientoProdep(_: EstadoProdep, formData: Form
   redirect("/reconocimientos/prodep?editado=1", RedirectType.replace);
 }
 
+const YA_NO_EXISTE = "Ese reconocimiento ya no existe. Recarga la página.";
+const EN_CONVOCATORIA = "No se puede eliminar: este reconocimiento forma parte de un resultado oficial de convocatoria.";
+
 export async function eliminarReconocimientoProdep(_: EstadoProdep, formData: FormData): Promise<EstadoProdep> {
-  await requireModulo("reconocimientos");
+  const actor = await requireModulo("reconocimientos");
 
   const id = leerId(formData);
-  if (!id) return { error: "Ese reconocimiento ya no existe. Recarga la página." };
+  if (!id) return { error: YA_NO_EXISTE };
 
+  const actual = await prisma.reconocimientoProdep.findUnique({
+    where: { id },
+    select: { convocatoriaId: true, profesor: { select: { codigo: true } } },
+  });
+  if (!actual) return { error: YA_NO_EXISTE };
+  if (actual.convocatoriaId !== null) return { error: EN_CONVOCATORIA };
+
+  let borrados = 0;
   try {
-    const { count } = await prisma.reconocimientoProdep.deleteMany({ where: { id, convocatoriaId: null } });
-    if (count === 0) {
-      const reconocimiento = await prisma.reconocimientoProdep.findUnique({
-        where: { id },
-        select: { convocatoriaId: true },
-      });
-      if (!reconocimiento) return { error: "Ese reconocimiento ya no existe. Recarga la página." };
-      return { error: "No se puede eliminar: este reconocimiento forma parte de un resultado oficial de convocatoria." };
-    }
+    // Interactiva: la constancia (#378) solo se escribe si el borrado quitó la fila, y si la constancia
+    // falla, la transacción deshace el borrado.
+    borrados = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.reconocimientoProdep.deleteMany({ where: { id, convocatoriaId: null } });
+      if (count === 0) return 0;
+      await registrarAuditoria(
+        tx,
+        eventoAuditoria(
+          "registro.eliminado",
+          actor,
+          { tipo: ENTIDAD_RECONOCIMIENTO.PRODEP, id: String(id) },
+          resumenEliminacionReconocimiento("PRODEP", id, actual.profesor.codigo),
+          "reconocimientos",
+        ),
+      );
+      return count;
+    });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
       return { error: "No se puede eliminar: el reconocimiento tiene registros oficiales relacionados." };
     }
     throw error;
+  }
+  if (borrados === 0) {
+    // Otra persona lo borró o lo ligó a una convocatoria entre la consulta y el borrado.
+    const ahora = await prisma.reconocimientoProdep.findUnique({ where: { id }, select: { convocatoriaId: true } });
+    return { error: ahora ? EN_CONVOCATORIA : YA_NO_EXISTE };
   }
 
   revalidatePath("/reconocimientos/prodep");

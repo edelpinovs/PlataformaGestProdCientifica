@@ -30,6 +30,14 @@ export function condicionDepartamento(valor: string | undefined): { departamento
   return { departamentoId: valor === SIN_DEPARTAMENTO ? null : Number(valor) };
 }
 
+/**
+ * Frase que completa «los profesores activos …»: «sin departamento» o «de <nombre> (<nomenclatura>)».
+ * Decide por el valor, no por el texto mostrado (revisión del #431).
+ */
+export function fraseDepartamento(valor: string, departamentos: Departamento[]): string {
+  return valor === SIN_DEPARTAMENTO ? "sin departamento" : `de ${textoDepartamento(valor, departamentos)}`;
+}
+
 /** Texto para resúmenes: «sin departamento», el nombre o, si ya no existe, su número. */
 export function textoDepartamento(valor: string, departamentos: Departamento[]): string {
   if (valor === SIN_DEPARTAMENTO) return "sin departamento";

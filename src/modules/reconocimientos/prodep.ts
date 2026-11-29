@@ -2,7 +2,7 @@ import { z } from "zod";
 import { condicionTexto, ordenarPor, type CondicionTexto, type ConsultaListado, type DefinicionListado } from "@/lib/listados/consulta";
 import type { Prisma } from "@/generated/prisma/client";
 import { porPalabras } from "./busqueda";
-import { condicionEstatus, ESTATUS } from "./estatus";
+import { condicionEstatus, criteriosEstatusBusqueda, ESTATUS } from "./estatus";
 import { hayTraslape, type PeriodoVigencia } from "./vigencia";
 
 export const TIPOS_SOLICITUD_PRODEP = ["PRIMER_RECONOCIMIENTO", "RENOVACION"] as const;
@@ -305,6 +305,7 @@ export function filtroProdep(consulta: ConsultaListado, hoy: Date = new Date()):
       criterios.push({ resultado });
     }
   }
+  criterios.push(...criteriosEstatusBusqueda(consulta.q, hoy));
 
   const tipoSolicitud = TIPOS_SOLICITUD_PRODEP.find((tipo) => tipo === consulta.filtros.tipoSolicitud);
   const resultado = RESULTADOS_PRODEP.find((valor) => valor === consulta.filtros.resultado);
