@@ -1,5 +1,5 @@
 // F7 de la importación 2027: crea los Cuerpos Académicos reales con sus integrantes y LGAC (#359).
-// Plan y criterio: docs/PLAN_IMPORTACION_DATOS_REALES_2027.md (P10, P11, D-287, D-288) · docs/IMPORTACION_DATOS_REALES.md.
+// Plan y criterio: docs/PLAN_IMPORTACION_DATOS_REALES_2027.md (P10, P11, D-287, D-309) · docs/IMPORTACION_DATOS_REALES.md.
 //   npm run importar:cuerpos:simular                              calcula el plan; NO escribe en la base (lee para comparar)
 //   npm run importar:cuerpos:aplicar -- --confirmo                crea los CA en una sola transacción y deja la bitácora
 //   npm run importar:cuerpos:revertir -- <bitácora> --confirmo    borra solo los CA que nadie ha cambiado

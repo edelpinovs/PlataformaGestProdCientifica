@@ -138,7 +138,7 @@ describe("planCuerpos · el CA", () => {
   });
 });
 
-describe("planCuerpos · integrantes (D-108, D-109)", () => {
+describe("planCuerpos · integrantes (D-108, D-309)", () => {
   it("carga a los integrantes en el orden del Excel", () => {
     const p = plan([cuerpo()], [integ("p3", 3), integ("p1", 1), integ("p2", 2)]);
     expect(p.crear[0]?.integrantes.map((i) => i.profesorId)).toEqual([1, 2, 3]);
@@ -152,25 +152,26 @@ describe("planCuerpos · integrantes (D-108, D-109)", () => {
     expect(p.integrantesOmitidos[2]?.detalle).toBe("Apellido6 Nombre6 (9000006) no está en estatus laboral activo. Elige a otra persona.");
   });
 
-  it("el primer integrante necesita PRODEP vigente (D-109): quien lo tiene entra primero y luego entran los demás", () => {
-    // p2 y p3 no tienen PRODEP; p7 sí y viene después. Con el orden del Excel p2 y p3 esperan y entran tras p7.
+  it("el primer integrante sin PRODEP sí entra y el CA se crea, en el orden del Excel (D-309)", () => {
     const p = plan([cuerpo({ lider_profesor_id: "p7" })], [integ("p2", 1), integ("p3", 2), integ("p7", 3)]);
     expect(p.integrantesOmitidos).toEqual([]);
-    expect(p.crear[0]?.integrantes.map((i) => i.profesorId)).toEqual([7, 2, 3]);
+    expect(p.crear[0]?.integrantes.map((i) => i.profesorId)).toEqual([2, 3, 7]);
+    expect(p.crear[0]?.liderId).toBe(7);
   });
 
-  it("sin nadie con PRODEP el CA no se crea y todos quedan en el informe", () => {
+  it("sin nadie con PRODEP el CA se crea con sus integrantes de tiempo completo (D-309)", () => {
     const p = plan([cuerpo({ lider_profesor_id: "p2" })], [integ("p2", 1), integ("p3", 2)]);
-    expect(p.crear).toEqual([]);
-    expect(motivosCuerpo(p)).toEqual(["sin_integrantes"]);
-    expect(motivosIntegrante(p)).toEqual(["sin_prodep", "sin_prodep"]);
-    expect(p.integrantesOmitidos[0]?.detalle).toBe("Al menos un integrante debe tener Perfil Deseable PRODEP activo.");
+    expect(p.cuerposOmitidos).toEqual([]);
+    expect(p.integrantesOmitidos).toEqual([]);
+    expect(p.crear[0]?.integrantes.map((i) => i.profesorId)).toEqual([2, 3]);
+    expect(p.crear[0]?.liderId).toBe(2);
   });
 
-  it("con crearSinIntegrantes (solo pruebas) el CA se crea vacío y sin líder", () => {
-    const p = plan([cuerpo({ lider_profesor_id: "p2" })], [integ("p2", 1)], [], [], { crearSinIntegrantes: true });
+  it("con crearSinIntegrantes (solo pruebas) el CA se crea vacío y sin líder si nadie pasa D-108", () => {
+    const p = plan([cuerpo({ lider_profesor_id: "p4" })], [integ("p4", 1)], [], [], { crearSinIntegrantes: true });
     expect(p.crear).toHaveLength(1);
     expect(p.crear[0]).toMatchObject({ integrantes: [], liderId: null });
+    expect(motivosIntegrante(p)).toEqual(["sin_tiempo_completo", "lider_no_integrante"]);
   });
 
   it("no carga las altas ni las bajas solicitadas en 2026 (D-252)", () => {
@@ -244,7 +245,7 @@ describe("informes", () => {
   it("el resumen impreso no lleva nombres ni claves, solo conteos", () => {
     const texto = resumenAnonimo(completo);
     expect(texto).toContain("Cuerpos académicos en el paquete:  2");
-    expect(texto).toContain("A crear:                           1");
+    expect(texto).toContain("A crear:                           2");
     expect(texto).not.toMatch(/PERSONA|UDG-CA|Línea|900000/);
   });
 

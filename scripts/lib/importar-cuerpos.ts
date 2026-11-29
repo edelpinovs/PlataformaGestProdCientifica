@@ -1,10 +1,12 @@
 // F7 de la importación 2027: crea los Cuerpos Académicos reales con sus integrantes y LGAC (#359).
 // Funciones puras: reciben lo que hay en la base y lo que trae el paquete, y devuelven un plan. No tocan la base
-// ni el disco. Plan y criterio en docs/PLAN_IMPORTACION_DATOS_REALES_2027.md (P10, P11, D-287, D-288).
+// ni el disco. Plan y criterio en docs/PLAN_IMPORTACION_DATOS_REALES_2027.md (P10, P11, D-287, D-309).
 //
-// Se aplican las reglas de la pantalla de Cuerpos Académicos: el CA se valida con `cuerpoAcademico` y `revisarCuerpo`
-// (RF-012); los integrantes, en el orden del Excel, con `revisarAltaIntegrante` (RF-013, D-108, D-109); el líder solo
-// si quedó como integrante (RF-014, D-111). Lo que no pasa se omite y se reporta; nada se ajusta ni se inventa.
+// Se aplican las reglas de la pantalla de Cuerpos Académicos, con una excepción: el CA se valida con
+// `cuerpoAcademico` y `revisarCuerpo` (RF-012); los integrantes, en el orden del Excel, con tiempo completo y
+// activo (RF-013, D-108). D-309 no exige PRODEP vigente al primero en esta carga (excepción a D-109 solo aquí;
+// la pantalla sigue usándola en las altas nuevas). El líder solo si quedó como integrante (RF-014, D-111).
+// Lo que no pasa se omite y se reporta; nada se ajusta ni se inventa.
 import { cuerpoAcademico, revisarCuerpo, type NivelConsolidacion } from "../../src/modules/cuerpos-academicos/cuerpo";
 import {
   revisarAltaIntegrante,
@@ -112,7 +114,6 @@ export type MotivoIntegrante =
   | "contratacion_pendiente"
   | "sin_tiempo_completo"
   | "no_activo"
-  | "sin_prodep"
   | "repetido"
   | "lider_no_integrante";
 
@@ -123,7 +124,7 @@ export const ETIQUETA_MOTIVO_CUERPO: Record<MotivoCuerpo, string> = {
   sin_departamento: "Departamento que no existe en el catálogo",
   clave_repetida: "Clave repetida en el paquete",
   dato_invalido: "No pasa las reglas del formulario de CA",
-  sin_integrantes: "Ningún integrante pasa las reglas (D-108, D-109)",
+  sin_integrantes: "Ningún integrante pasa las reglas (D-108)",
 };
 
 export const ETIQUETA_MOTIVO_INTEGRANTE: Record<MotivoIntegrante, string> = {
@@ -134,7 +135,6 @@ export const ETIQUETA_MOTIVO_INTEGRANTE: Record<MotivoIntegrante, string> = {
   contratacion_pendiente: "Contratación pendiente en la base",
   sin_tiempo_completo: "No es de tiempo completo (D-108)",
   no_activo: "Sin estatus laboral activo (D-108)",
-  sin_prodep: "Sin PRODEP activo y nadie con PRODEP antes (D-109)",
   repetido: "Ya es integrante de ese CA",
   lider_no_integrante: "El líder del Excel no quedó como integrante (D-111)",
 };
@@ -267,9 +267,8 @@ export function planCuerpos(
       continue;
     }
 
-    // 4. Integrantes, en el orden del Excel, con las reglas de la pantalla (D-108, D-109).
+    // 4. Integrantes, en el orden del Excel. D-108 sí; D-109 no (D-309, solo en esta carga).
     const aceptados: { profesor: ProfesorBaseCa; etiqueta: string }[] = [];
-    const sinProdep: { profesor: ProfesorBaseCa; etiqueta: string }[] = [];
     const omitirIntegrante = (etiqueta: string, motivo: MotivoIntegrante, detalle: string) =>
       plan.integrantesOmitidos.push({ cuerpo: clave, etiqueta, motivo, detalle });
 
@@ -289,19 +288,19 @@ export function planCuerpos(
       prodepActivo: p.prodepActivo,
     });
 
-    function intentar(profesor: ProfesorBaseCa, etiqueta: string, aplazarSinProdep: boolean) {
+    function intentar(profesor: ProfesorBaseCa, etiqueta: string) {
       const rechazo = revisarAltaIntegrante(paraCa(profesor), resumen());
       if (!rechazo) {
         aceptados.push({ profesor, etiqueta });
         return;
       }
       // La razón se deduce de los datos de la persona, no del texto del mensaje.
+      // El rechazo que queda es D-109 (el primero sin PRODEP). D-309 lo acepta en esta carga.
       if (profesor.tipoContratacion === "PENDIENTE") omitirIntegrante(etiqueta, "contratacion_pendiente", rechazo.mensaje);
       else if (profesor.tipoContratacion !== "TIEMPO_COMPLETO") omitirIntegrante(etiqueta, "sin_tiempo_completo", rechazo.mensaje);
       else if (profesor.estatusLaboral !== "ACTIVO") omitirIntegrante(etiqueta, "no_activo", rechazo.mensaje);
       else if (aceptados.some((a) => a.profesor.id === profesor.id)) omitirIntegrante(etiqueta, "repetido", rechazo.mensaje);
-      else if (aplazarSinProdep) sinProdep.push({ profesor, etiqueta });
-      else omitirIntegrante(etiqueta, "sin_prodep", rechazo.mensaje);
+      else aceptados.push({ profesor, etiqueta });
     }
 
     for (const i of delCuerpo) {
@@ -315,11 +314,8 @@ export function planCuerpos(
         omitirIntegrante(etiqueta, persona.motivo, persona.detalle);
         continue;
       }
-      intentar(persona.profesor, etiqueta, true);
+      intentar(persona.profesor, etiqueta);
     }
-    // Quien quedó esperando por no tener PRODEP cuando aún no había nadie con PRODEP puede entrar
-    // si después llegó un integrante con PRODEP (D-109 solo pide que el primero lo tenga).
-    for (const pendiente of sinProdep) intentar(pendiente.profesor, pendiente.etiqueta, false);
 
     if (aceptados.length === 0 && !crearSinIntegrantes) {
       omitirCuerpo("sin_integrantes", "Ningún integrante pasa las reglas; el CA no se crea para no dejarlo vacío.");

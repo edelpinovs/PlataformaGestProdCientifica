@@ -425,7 +425,7 @@ Aún **no se ha aplicado** en la base compartida ni se ha hecho el ensayo local 
 
 ## Cuerpos Académicos reales (F7)
 
-Plan en [`PLAN_IMPORTACION_DATOS_REALES_2027.md`](PLAN_IMPORTACION_DATOS_REALES_2027.md) y decisiones P10 (D-287) y P11 (D-288) en [`DECISIONES.md`](DECISIONES.md). Crea los Cuerpos Académicos del paquete 2027 (`cuerpos_academicos.json`, `ca_integrantes.json` y `ca_lgac.json`: 17 CA, 82 integrantes y 32 LGAC) con las personas que ya están en la base.
+Plan en [`PLAN_IMPORTACION_DATOS_REALES_2027.md`](PLAN_IMPORTACION_DATOS_REALES_2027.md) y decisiones P10 (D-287) y P11 (D-309, que reemplaza a D-288) en [`DECISIONES.md`](DECISIONES.md). Crea los Cuerpos Académicos del paquete 2027 (`cuerpos_academicos.json`, `ca_integrantes.json` y `ca_lgac.json`: 17 CA, 82 integrantes y 32 LGAC) con las personas que ya están en la base.
 
 ```bash
 npm run importar:cuerpos:simular                              # calcula el plan; no escribe en la base
@@ -434,7 +434,7 @@ npm run importar:cuerpos:revertir -- <bitácora> --confirmo    # borra solo los 
 ```
 
 - **CA:** nivel de `nivel_vigente_2027` (`CAEF`, `CAEC`, `CAC` → En formación, En consolidación, Consolidado); departamento por nomenclatura, como en F3; `anioVencimiento` = año de *Próxima evaluación* (D-287). Se valida con las mismas reglas del formulario de CA (RF-012). **Un CA cuya clave ya existe no se modifica.**
-- **Integrantes**, en el orden del Excel y con las reglas de la pantalla (RF-013): tiempo completo y activo (D-108) y el primero con PRODEP vigente (D-109). Quien espera por no tener PRODEP entra si después llega alguien que sí lo tiene. No se cargan las altas y bajas solicitadas en 2026 (D-252); quien no pasa va al informe.
+- **Integrantes**, en el orden del Excel: tiempo completo y activo (D-108). En esta carga no se exige PRODEP vigente al primero (D-309, excepción a D-109 solo aquí; la pantalla sí lo exige en las altas nuevas). No se cargan las altas y bajas solicitadas en 2026 (D-252); quien no pasa va al informe.
 - **Líder:** solo si quedó como integrante (RF-014, D-111). Se guarda con la condición dentro de la misma escritura.
 - **LGAC:** una por renglón, sin profesores asignados (el Excel no los trae); se omiten las vacías, de más de 200 caracteres o repetidas en el CA.
 - **Un CA solo se crea si al menos un integrante pasa las reglas.** Como un CA que ya existe no se vuelve a tocar, crear uno vacío lo dejaría así hasta que alguien lo complete a mano. Es la constante `CREAR_CA_SIN_INTEGRANTES_POR_OMISION`; cambiarla en una carga real exige una decisión nueva.
@@ -460,7 +460,9 @@ Código en `scripts/importar-cuerpos.ts` y `scripts/lib/importar-cuerpos.ts`; la
 
 > **Con F6 sin Perfiles PRODEP, F7 no crea ningún CA.** La base no tiene PRODEP de personas reales (los 10 que existen son de demostración) y D-109 exige que el primer integrante lo tenga. Los 55 integrantes que quedan fallan **solo** por esa regla. Estimación en solo lectura, suponiendo PRODEP vigente para todos (no es un valor aprobado): se crearían los 17 CA (3 consolidados, 7 en consolidación y 7 en formación), 55 integrantes, 15 con líder asignado y las 32 LGAC. F7 depende de que se resuelva F6 (tipo de solicitud e historial, D-285, D-295, D-296) o de una decisión nueva sobre D-109.
 
-> **D-309 (2026-11-29) destraba F7.** El equipo acordó que en esta carga no se exige PRODEP vigente al primer integrante: es una excepción a D-109 solo para la importación, y la pantalla la sigue exigiendo en las altas nuevas. F7 ya no depende de F6. Falta ajustar `scripts/lib/importar-cuerpos.ts` para aplicar la excepción, volver a simular y anotar aquí los conteos nuevos ([#359](https://github.com/edelpinovs/PlataformaGestProdCientifica/issues/359)).
+> **D-309 (2026-11-29) destraba F7.** El equipo acordó que en esta carga no se exige PRODEP vigente al primer integrante: es una excepción a D-109 solo para la importación, y la pantalla la sigue exigiendo en las altas nuevas. F7 ya no depende de F6. El script ya aplica esa excepción ([#359](https://github.com/edelpinovs/PlataformaGestProdCientifica/issues/359)). La simulación del 2026-11-26, de arriba, sigue siendo la de antes de D-309 (0 a crear).
+>
+> **Simulación nueva, pendiente en este equipo.** El 2026-11-29 no está la carpeta `datos-reales/pgpc-2027`, así que no se volvió a correr `importar:cuerpos:simular` y no hay conteos nuevos que anotar. Cuando el paquete esté en esa carpeta, la simulación solo imprime conteos; el detalle con nombres se queda en `datos-reales/plan-cuerpos.md`.
 
 Aún **no se ha aplicado** en la base compartida ni se ha hecho el ensayo local (aplazado); tampoco se ha visto la pantalla de Cuerpos Académicos (detalle, líder e integrantes).
 
@@ -476,7 +478,7 @@ Plan en [`PLAN_IMPORTACION_DATOS_REALES_2027.md`](PLAN_IMPORTACION_DATOS_REALES_
 | F4 | Da de alta a los profesores que faltan | **Aplicada** el 2026-11-26 ([PR #363](https://github.com/edelpinovs/PlataformaGestProdCientifica/pull/363)) | 10 altas; 46 omitidos (38 sin código y 8 sin correo) |
 | F5 | Reconocimientos SNII | **Aplicada** el 2026-11-26 ([PR #366](https://github.com/edelpinovs/PlataformaGestProdCientifica/pull/366)) | 22 periodos creados (1 vigente) por D-284; 135 omitidos |
 | F6 | Perfiles PRODEP | Integrada, **sin aplicar** ([PR #375](https://github.com/edelpinovs/PlataformaGestProdCientifica/pull/375)) | 0 a crear (D-285, D-295, D-296) |
-| F7 | Cuerpos académicos | Integrada, **sin aplicar** ([PR #384](https://github.com/edelpinovs/PlataformaGestProdCientifica/pull/384)) | 0 a crear (D-109 sin PRODEP real) |
+| F7 | Cuerpos académicos | Script con D-309, **sin aplicar** ni volver a simular en este equipo ([PR #384](https://github.com/edelpinovs/PlataformaGestProdCientifica/pull/384)) | La simulación del 2026-11-26 daba 0 a crear; los conteos con D-309 faltan |
 | F8 | Encabezados de los listados de M5 | Hecha por I5 ([PR #368](https://github.com/edelpinovs/PlataformaGestProdCientifica/pull/368)); verificada con los `.xlsx` reales | El listado SNII se lee completo; el Perfil Deseable pierde 22 de 128 renglones sin aviso |
 
 Una segunda `simular` de F3, F4, F5, F6 y F7 el mismo día confirma que las fases ya aplicadas no tienen nada más que hacer (0 a actualizar en F3, 0 altas en F4) y que las demás dan lo mismo que al integrarse; F5 se aplicó después (ver su sección).
@@ -502,7 +504,7 @@ Incluyen los datos de demostración (`db:demo:contar`: 50 profesores, 18 SNII, 1
 
 1. **La migración `20261126142529_criterio_manual` ya está aplicada** (2026-11-26, `migrate status` «up to date» y el valor `MANUAL` existe en `CriterioCruce`). Queda avisar al equipo de `git pull` y `npx prisma generate`.
 2. **Datos que solo puede dar el cliente** (el informe con nombres está en `datos-reales/informe-cliente.md`, que git ignora, y se entrega por otro medio): tipo de participación SNII de 112 periodos (D-284); tipo de solicitud de los Perfiles PRODEP de 3 años y el historial de los de 6 años (D-285, D-296); qué convención de fecha de fin vale para los 45 Perfiles que terminan un día después (D-295); código UdeG o correo de los 46 profesores que F4 no pudo dar de alta; CVU de los periodos SNII sin CVU en la base.
-3. **Decisión nueva sobre D-109** (o PRODEP real) para que F7 pueda crear los 17 cuerpos académicos.
+3. **F7:** D-309 ya exceptúa D-109 en la carga. Falta volver a simular (el paquete no está en este equipo), el ensayo local y aplicar con respaldo y aviso.
 4. **P12 y D-219:** decidir cuándo se ejecuta `npm run db:demo:limpiar` (D-289: después de F9, con una decisión registrada) y separar la base de producción antes de la entrega final.
 5. **Lo que sigue sin probarse:** `aplicar` y `revertir` de F5, F6 y F7; el ensayo local completo (aplazado: Docker/WSL no corre en el equipo de I1); las pantallas en el navegador (tema claro, tema oscuro y celular) y las cifras de control contra el paquete.
 6. **Respaldos:** los `.dump` de `datos-reales/respaldos/` contienen datos reales; guardarlos fuera del equipo personal y borrar la copia local cuando ya no hagan falta.
