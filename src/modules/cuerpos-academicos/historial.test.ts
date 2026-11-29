@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   entradaCambioLider,
   entradasDeEdicion,
+  hoyDeMexico,
   revisarFechaEfectiva,
+  textoFechaEfectiva,
   textoHistorial,
+  textoRegistrado,
 } from "./historial";
 
 const hoy = new Date("2026-11-29T18:00:00.000Z");
@@ -60,5 +63,35 @@ describe("entradas del historial (D-310)", () => {
     expect(entradaCambioLider(8, null, fecha).tipo).toBe("CAMBIO_LIDER");
     expect(entradaCambioLider(8, 4, fecha)).toMatchObject({ profesorId: 8, liderAnteriorId: 4 });
     expect(entradaCambioLider(null, 4, fecha)).toMatchObject({ profesorId: null, liderAnteriorId: 4 });
+  });
+});
+
+// Revisión del #490: «hoy» es el de Ciudad de México, no el día UTC del reloj (desde las 18:00 de México ya es otro).
+describe("hoy en México para la fecha efectiva (revisión del #490)", () => {
+  const nocheEnMexico = new Date("2026-11-30T02:00:00.000Z"); // 20:00 del 29 de noviembre en la Ciudad de México
+
+  it("de noche en México sigue siendo el mismo día, no el día UTC siguiente", () => {
+    expect(hoyDeMexico(nocheEnMexico)).toEqual(new Date("2026-11-29T00:00:00.000Z"));
+    expect(hoyDeMexico(new Date("2026-11-29T05:59:00.000Z"))).toEqual(new Date("2026-11-28T00:00:00.000Z"));
+    expect(hoyDeMexico(new Date("2026-11-29T06:00:00.000Z"))).toEqual(new Date("2026-11-29T00:00:00.000Z"));
+  });
+
+  it("sin fecha, de noche, anota el día de México", () => {
+    expect(revisarFechaEfectiva("", hoyDeMexico(nocheEnMexico))).toEqual({ ok: true, fecha: new Date("2026-11-29T00:00:00.000Z") });
+  });
+
+  it("de noche, el día siguiente de México sí es futuro y el de hoy no", () => {
+    const hoyMx = hoyDeMexico(nocheEnMexico);
+    expect(revisarFechaEfectiva("2026-11-30", hoyMx)).toEqual({ ok: false, error: "La fecha del cambio no puede ser posterior a hoy." });
+    expect(revisarFechaEfectiva("2026-11-29", hoyMx)).toEqual({ ok: true, fecha: new Date("2026-11-29T00:00:00.000Z") });
+  });
+
+  it("cambia el año en México, no en UTC", () => {
+    expect(hoyDeMexico(new Date("2027-01-01T03:00:00.000Z"))).toEqual(new Date("2026-12-31T00:00:00.000Z"));
+  });
+
+  it("muestra la fecha como día y la hora de registro en México", () => {
+    expect(textoFechaEfectiva(new Date("2026-11-29T00:00:00.000Z"))).toBe("29/11/2026");
+    expect(textoRegistrado(nocheEnMexico)).toBe("29/11/2026 20:00");
   });
 });

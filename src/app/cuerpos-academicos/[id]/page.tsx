@@ -4,7 +4,7 @@ import { Aviso, claseTabla, EstadoVacio, Panel } from "@/components/ui";
 import { requireModulo } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { ETIQUETA_NIVEL } from "@/modules/cuerpos-academicos/cuerpo";
-import { textoHistorial } from "@/modules/cuerpos-academicos/historial";
+import { textoFechaEfectiva, textoHistorial, textoRegistrado } from "@/modules/cuerpos-academicos/historial";
 import { nombreProfesor, notaSiDejaDeSerLider, tieneProdepActivo } from "@/modules/cuerpos-academicos/integrantes";
 import { FilaIntegrante } from "./fila";
 import { FilaLgac } from "./fila-lgac";
@@ -250,7 +250,7 @@ export default async function DetalleCuerpoPage({
                   )}
                 </span>
                 <span className="text-xs text-texto-3">
-                  Fecha del cambio: {entrada.fechaEfectiva.toISOString().slice(0, 10)}. Lo registró {entrada.actorCorreo} el {entrada.registradoEn.toISOString().slice(0, 16).replace("T", " ")} UTC.
+                  Fecha del cambio: {textoFechaEfectiva(entrada.fechaEfectiva)}. Lo registró {entrada.actorCorreo} el {textoRegistrado(entrada.registradoEn)} (hora de México).
                 </span>
               </li>
             ))}

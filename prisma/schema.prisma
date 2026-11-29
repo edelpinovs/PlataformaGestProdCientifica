@@ -298,6 +298,8 @@ model IntegranteCa {
 
 // D-310: altas y bajas de integrantes y cambios de líder. No guarda nivel, vigencia ni LGAC.
 // La fecha efectiva la indica quien registra el cambio; registradoEn es el momento del guardado.
+// Si se borra a la persona del directorio, la entrada se conserva con el profesor en NULL (SET NULL a propósito) y
+// la pantalla la muestra como «una persona que ya no está en el directorio». El historial se borra con su cuerpo.
 enum TipoHistorialCa {
   ALTA_INTEGRANTE
   BAJA_INTEGRANTE

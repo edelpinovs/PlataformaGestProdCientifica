@@ -13,6 +13,7 @@ import {
   entradaBaja,
   entradaCambioLider,
   entradasDeEdicion,
+  hoyDeMexico,
   revisarFechaEfectiva,
   type EntradaHistorial,
 } from "@/modules/cuerpos-academicos/historial";
@@ -117,7 +118,8 @@ function ruta(cuerpoId: number) {
 
 function leerFecha(formData: FormData) {
   const texto = String(formData.get("fechaEfectiva") ?? "");
-  return { texto, resultado: revisarFechaEfectiva(texto, hoyUtc()) };
+  // «Hoy» es el de México: con hoyUtc(), de noche el historial anotaría el día siguiente (revisión del #490).
+  return { texto, resultado: revisarFechaEfectiva(texto, hoyDeMexico()) };
 }
 
 async function anotarHistorial(

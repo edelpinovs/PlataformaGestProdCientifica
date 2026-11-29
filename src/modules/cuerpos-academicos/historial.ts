@@ -1,5 +1,6 @@
 // D-310: qué se anota en el historial de un cuerpo académico y con qué fecha.
 // No toca la base. La pantalla y las acciones usan estas funciones.
+import { fechaEscaneo, hoyMexico } from "@/modules/produccion/fechas-escaneo";
 
 export const TIPOS_HISTORIAL_CA = ["ALTA_INTEGRANTE", "BAJA_INTEGRANTE", "CAMBIO_LIDER"] as const;
 export type TipoHistorialCa = (typeof TIPOS_HISTORIAL_CA)[number];
@@ -22,6 +23,24 @@ export type EntradaHistorial = {
 
 function diaUtc(fecha: Date) {
   return new Date(Date.UTC(fecha.getUTCFullYear(), fecha.getUTCMonth(), fecha.getUTCDate()));
+}
+
+/**
+ * Hoy en Ciudad de México, como el día UTC a las 00:00 que usa `revisarFechaEfectiva`. No se usa el día UTC del
+ * reloj: desde las 18:00 de México ya es el día siguiente, y el historial no se puede corregir (revisión del #490).
+ */
+export function hoyDeMexico(ahora: Date = new Date()): Date {
+  return new Date(`${hoyMexico(ahora)}T00:00:00.000Z`);
+}
+
+/** «29/11/2026»: la fecha efectiva se guarda como día, sin hora ni zona. */
+export function textoFechaEfectiva(fecha: Date): string {
+  return new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(fecha);
+}
+
+/** «29/11/2026 20:41», en hora de Ciudad de México. */
+export function textoRegistrado(registradoEn: Date): string {
+  return fechaEscaneo(registradoEn);
 }
 
 /** Vacío significa hoy. Rechaza una fecha imposible o posterior a hoy. */
