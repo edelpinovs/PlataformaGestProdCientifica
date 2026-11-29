@@ -4,6 +4,7 @@ import { Aviso, claseTabla, EstadoVacio, Panel } from "@/components/ui";
 import { requireModulo } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { ETIQUETA_NIVEL } from "@/modules/cuerpos-academicos/cuerpo";
+import { textoHistorial } from "@/modules/cuerpos-academicos/historial";
 import { nombreProfesor, notaSiDejaDeSerLider, tieneProdepActivo } from "@/modules/cuerpos-academicos/integrantes";
 import { FilaIntegrante } from "./fila";
 import { FilaLgac } from "./fila-lgac";
@@ -48,6 +49,13 @@ export default async function DetalleCuerpoPage({
             },
           },
           orderBy: { profesor: { apellidos: "asc" } },
+        },
+        historial: {
+          orderBy: [{ fechaEfectiva: "asc" }, { id: "asc" }],
+          include: {
+            profesor: { select: { nombres: true, apellidos: true, codigo: true } },
+            liderAnterior: { select: { nombres: true, apellidos: true, codigo: true } },
+          },
         },
         lgacs: {
           include: {
@@ -224,6 +232,29 @@ export default async function DetalleCuerpoPage({
               ))}
             </tbody>
           </table>
+        )}
+      </Panel>
+
+      <Panel titulo="Historial" descripcion="D-310. Altas, bajas y cambios de líder, de la fecha más antigua a la más reciente.">
+        {cuerpo.historial.length === 0 ? (
+          <EstadoVacio>Aún no hay cambios registrados.</EstadoVacio>
+        ) : (
+          <ol className="flex flex-col gap-4">
+            {cuerpo.historial.map((entrada) => (
+              <li key={entrada.id} className="flex flex-col gap-1">
+                <span className="text-sm text-texto">
+                  {textoHistorial(
+                    entrada.tipo,
+                    entrada.profesor ? nombreProfesor(entrada.profesor) : null,
+                    entrada.liderAnterior ? nombreProfesor(entrada.liderAnterior) : null,
+                  )}
+                </span>
+                <span className="text-xs text-texto-3">
+                  Fecha del cambio: {entrada.fechaEfectiva.toISOString().slice(0, 10)}. Lo registró {entrada.actorCorreo} el {entrada.registradoEn.toISOString().slice(0, 16).replace("T", " ")} UTC.
+                </span>
+              </li>
+            ))}
+          </ol>
         )}
       </Panel>
     </Marco>

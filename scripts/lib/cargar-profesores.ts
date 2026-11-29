@@ -19,6 +19,8 @@ export const SIN_USO_PROFESOR = {
   reconocimientosProdep: { none: {} },
   cuerposAcademicos: { none: {} },
   cuerposLiderados: { none: {} },
+  historialCa: { none: {} },
+  historialCaComoLider: { none: {} },
   lgacs: { none: {} },
   participaciones: { none: {} },
   renglonesResultado: { none: {} },

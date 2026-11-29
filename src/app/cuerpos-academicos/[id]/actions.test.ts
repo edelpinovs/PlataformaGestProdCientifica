@@ -2,15 +2,21 @@ import { Prisma } from "@/generated/prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { asignarIntegrante, registrarLgac } from "./actions";
 
-const dobles = vi.hoisted(() => ({
-  requireModulo: vi.fn(),
-  revalidatePath: vi.fn(),
-  redirect: vi.fn(),
-  cuerpoAcademico: { findUnique: vi.fn() },
-  profesor: { findUnique: vi.fn() },
-  integranteCa: { findMany: vi.fn(), create: vi.fn() },
-  lgac: { findMany: vi.fn(), create: vi.fn() },
-}));
+const dobles = vi.hoisted(() => {
+  const prisma = {
+    requireModulo: vi.fn(),
+    revalidatePath: vi.fn(),
+    redirect: vi.fn(),
+    cuerpoAcademico: { findUnique: vi.fn() },
+    profesor: { findUnique: vi.fn() },
+    integranteCa: { findMany: vi.fn(), create: vi.fn() },
+    historialCa: { createMany: vi.fn() },
+    lgac: { findMany: vi.fn(), create: vi.fn() },
+    $transaction: vi.fn(),
+  };
+  prisma.$transaction.mockImplementation(async (fn: (tx: typeof prisma) => unknown) => fn(prisma));
+  return prisma;
+});
 vi.mock("@/lib/auth/session", () => ({ requireModulo: dobles.requireModulo }));
 vi.mock("@/lib/prisma", () => ({ prisma: dobles }));
 vi.mock("next/cache", () => ({ revalidatePath: dobles.revalidatePath }));
@@ -50,7 +56,8 @@ function formularioLgac(ids = ["4", "5"]) {
 describe("alta de integrante y LGAC en modal (RF-013, RF-015, D-214, #186)", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    dobles.requireModulo.mockResolvedValue({ rol: "ADMINISTRADOR" });
+    dobles.requireModulo.mockResolvedValue({ id: "11111111-1111-4111-8111-111111111111", correo: "coord@ejemplo.edu", rol: "ADMINISTRADOR" });
+    dobles.$transaction.mockImplementation(async (fn: (tx: typeof dobles) => unknown) => fn(dobles));
     dobles.cuerpoAcademico.findUnique.mockResolvedValue({ id: 3 });
     dobles.profesor.findUnique.mockResolvedValue(profesor);
     dobles.integranteCa.findMany.mockResolvedValue([]);
@@ -71,7 +78,11 @@ describe("alta de integrante y LGAC en modal (RF-013, RF-015, D-214, #186)", () 
   it("asignar un integrante devuelve un éxito confirmado, sin redirigir", async () => {
     const resultado = await asignarIntegrante({}, formularioIntegrante());
     expect(resultado).toEqual({ exito: "Se asignó a López Ana (TC01) como integrante." });
+    expect(dobles.$transaction).toHaveBeenCalled();
     expect(dobles.integranteCa.create).toHaveBeenCalledWith({ data: { cuerpoId: 3, profesorId: 4 } });
+    expect(dobles.historialCa.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ cuerpoId: 3, tipo: "ALTA_INTEGRANTE", profesorId: 4, actorCorreo: "coord@ejemplo.edu" })],
+    });
     expect(dobles.revalidatePath).toHaveBeenCalledWith("/cuerpos-academicos/3");
     expect(dobles.redirect).not.toHaveBeenCalled();
   });
@@ -82,7 +93,7 @@ describe("alta de integrante y LGAC en modal (RF-013, RF-015, D-214, #186)", () 
     expect(resultado.campo).toBe("profesorId");
     expect(resultado.error).toBeTruthy();
     expect(resultado.error).not.toMatch(/invalid|expected|received/i);
-    expect(resultado.valores).toEqual({ profesorId: "" });
+    expect(resultado.valores).toEqual({ profesorId: "", fechaEfectiva: "" });
     expect(dobles.integranteCa.create).not.toHaveBeenCalled();
     expect(dobles.redirect).not.toHaveBeenCalled();
   });
@@ -93,9 +104,22 @@ describe("alta de integrante y LGAC en modal (RF-013, RF-015, D-214, #186)", () 
     expect(resultado.exito).toBeUndefined();
     expect(resultado.campo).toBe("profesorId");
     expect(resultado.error).toBe("Ese profesor ya es integrante de este cuerpo académico.");
-    expect(resultado.valores).toEqual({ profesorId: "4" });
+    expect(resultado.valores).toEqual({ profesorId: "4", fechaEfectiva: "" });
     expect(dobles.revalidatePath).not.toHaveBeenCalled();
     expect(dobles.redirect).not.toHaveBeenCalled();
+  });
+
+  it("una fecha futura no crea al integrante", async () => {
+    const resultado = await asignarIntegrante({}, formularioIntegrante({ fechaEfectiva: "2999-01-01" }));
+    expect(resultado).toMatchObject({ campo: "fechaEfectiva", error: "La fecha del cambio no puede ser posterior a hoy." });
+    expect(dobles.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("si el historial falla, no confirma el alta", async () => {
+    dobles.historialCa.createMany.mockRejectedValue(new Error("historial"));
+    await expect(asignarIntegrante({}, formularioIntegrante())).rejects.toThrow("historial");
+    expect(dobles.$transaction).toHaveBeenCalled();
+    expect(dobles.revalidatePath).not.toHaveBeenCalled();
   });
 
   it("una LGAC con varios integrantes devuelve éxito y los vincula todos, sin redirigir", async () => {
