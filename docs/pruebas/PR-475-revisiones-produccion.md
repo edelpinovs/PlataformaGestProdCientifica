@@ -101,3 +101,21 @@ Archivo temporal `src/modules/produccion/_revision475.test.ts`, borrado después
 - **Con respuestas reales de ORCID, OpenAlex o Scopus que traigan obras ilegibles.** Se simularon con un DOI que hace lanzar a `limpiarDoi`; no se buscó una forma real que rompa el mapeo.
 - **`npm run build`** local.
 - **Límite de esta revisión:** no es una revisión independiente. La aprobación en GitHub debe darla otra persona del equipo (D-006).
+
+## 7. Seguimiento (2026-11-28): cambios aplicados
+
+Por petición de @edelpinovs (I1), con Claude Code, se atendieron los hallazgos y se empujó `f69b2a6` a la rama del PR, con `main` mezclado. Falta la aprobación de otra persona (D-006), que no sea quien aplicó los cambios.
+
+| Hallazgo | Qué se hizo |
+|---|---|
+| 1 (medio): ORCID cuenta cada ilegible una vez por año | `consultarPeriodo` recibe `repiteObras` y, para ORCID, toma el mayor conteo y no la suma; Scopus y OpenAlex siguen sumando. El conteo de ORCID es el del perfil completo, no solo el del rango (una obra ilegible no permite saber su año); queda dicho en la descripción |
+| 2 (bajo): elementos que no son objeto | Se dejó como estaba y se anotó el porqué en el código y en la descripción: un `null` o un texto no es una obra, y Scopus responde con una entrada `{ error }` cuando no hay resultados |
+| 3 (bajo): seguimiento | Las filas del #397, #417 y #431 indican qué atiende el #475 y qué sigue abierto |
+
+**Pruebas nuevas** (`conectores.test.ts`, con el conector ORCID y OpenAlex reales y el escaneo por rango): una obra ilegible de ORCID cuenta 1 en un año y en cuatro; dos distintas cuentan 2; las ilegibles de OpenAlex de años distintos se suman (4); sin ilegibles no hay conteo. **Las dos primeras fallan sin el arreglo** (daban 4 y 6), lo comprobé revirtiendo el cambio.
+
+**Verificación:** `npm test` (165 archivos, 2005 pruebas), `npm run lint` y `npm run typecheck` en verde sobre el PR mezclado con `main`; `escaneo-manual` y `historial` pasan. **No se probó:** el CI de `f69b2a6` al escribir esto, la sesión real en Vercel y `npm run build` local.
+
+**Dictamen tras los cambios: Aprobable con comentarios**, a falta del resultado del CI. Quedan abiertos: la sesión real, `resumenBusqueda` con un contrato más fácil de usar mal (su parámetro `departamento` es ahora la frase completa) y respuestas reales con obras ilegibles.
+
+**Límite:** los cambios los aplicó I1 con un agente y esta nota la escribe el mismo agente: no es una revisión independiente.
