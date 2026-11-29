@@ -108,3 +108,23 @@ R2, R4 y R5 corresponden a funcionalidad que las pruebas del PR no cubren; los t
 - **La pantalla** del panel «Historial» y de los campos de fecha en claro, oscuro y celular, y el flujo con sesión: alta, baja, edición y líder.
 - **`npm run build`** local.
 - **Límite de esta revisión:** no es una revisión independiente. La aprobación en GitHub debe darla otra persona del equipo (D-006), y la confirmación de la tabla la debe dar I1.
+
+## 7. Seguimiento (2026-11-29): cambios aplicados
+
+Por petición de @edelpinovs (I1), con Claude Code, se atendieron los hallazgos y se empujó `bf974fd` a la rama del PR, con `main` mezclado. Falta que I1 confirme la tabla y la aprobación de otra persona (D-006), que no sea quien aplicó los cambios.
+
+| Hallazgo | Qué se hizo |
+|---|---|
+| 1 (medio): «hoy» en UTC | La fecha por omisión y el rechazo de fecha futura usan el día de Ciudad de México (`hoyDeMexico`, sobre `hoyMexico()` de `produccion/fechas-escaneo`, función pura de solo lectura). Con el reloj a las 20:00 de México el campo vacío anota el 29 y el 30 se rechaza |
+| 2 (bajo): ventana de la migración | La descripción dice que, al solo agregar una tabla, se puede aplicar antes de integrar (D-275) y conviene hacerlo. **No se aplicó**: falta la confirmación de la tabla |
+| 3 (bajo): Profesores y el historial | No se tocó la guarda de M2. Se anotó en el esquema y en la descripción que el `SET NULL` del profesor es a propósito; bloquear ese borrado sería un cambio aparte, de M2 |
+| 4 (bajo): pruebas solo del alta | 10 pruebas nuevas en las acciones (quitar con y sin líder, editar, designar líder, fecha futura en los tres formularios, falla del historial al quitar y la fecha de la noche) y 5 en el módulo |
+| Menores | La hora del registro se muestra en hora de México y la fecha como dd/mm/aaaa; el `CASCADE` del cuerpo y el correo visible quedan anotados como a propósito; la descripción ya no lleva «Made with Cursor» |
+
+**Comprobación de la prueba clave:** la prueba de la acción con el reloj a las 20:00 de México falla sin el arreglo (anotaba el 30 de noviembre), lo comprobé revirtiendo el cambio de `actions.ts`.
+
+**Verificación:** `npm test` (171 archivos, 2059 pruebas), `npm run lint`, `npm run typecheck` y `npx prisma validate` en verde sobre el PR mezclado con `main`. **No se probó:** el CI de `bf974fd` al escribir esto, la migración contra la base, la pantalla con sesión y `npm run build` local.
+
+**Dictamen tras los cambios: Aprobable con comentarios**, a falta del resultado del CI y de la confirmación de la tabla por I1. Quedan abiertos: la decisión de M2 sobre el borrado de profesores con historial, la pantalla con sesión en claro, oscuro y celular, y aplicar la migración.
+
+**Límite:** los cambios los aplicó I1 con un agente y esta nota la escribe el mismo agente: no es una revisión independiente.
