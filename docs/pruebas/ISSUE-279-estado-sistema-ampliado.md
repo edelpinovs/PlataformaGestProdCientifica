@@ -25,7 +25,7 @@ Los puntos del #279 que cubre esta pieza: *conexión a Storage y a las fuentes e
 | Prueba | Qué comprueba |
 |---|---|
 | `sistema.test.ts` (módulo, 8 nuevas) | Solo hay tres fuentes públicas, por https y sin parámetros de clave; un 2xx es «responde» y mide el tiempo; cualquier otro código es «no responde» con su código; un fallo no propaga su mensaje; pasado el límite se cancela la petición y se marca como tiempo agotado, sin dejar temporizadores; pide JSON y descarta el cuerpo; el límite es de 4 s; los textos en español |
-| `sistema/page.test.tsx` (página, 6 nuevas) | Con todo sano aparecen las filas nuevas; el almacenamiento se comprueba con una lista de un archivo y nada más; un error del almacenamiento se muestra sin el mensaje de la librería; solo se piden tres direcciones públicas, nunca Scopus ni Google Scholar ni claves; una fuente con 503 se marca sin afectar a las demás; una fuente que no contesta hace que la página espere su límite, lo diga y no muestre el mensaje del fallo |
+| `sistema/page.test.tsx` (página, 5 nuevas) | Con todo sano aparecen las filas nuevas; el almacenamiento se comprueba con una lista de un archivo y nada más; un error del almacenamiento se muestra sin el mensaje de la librería; solo se piden tres direcciones públicas, nunca Scopus ni Google Scholar ni claves; una fuente con 503 se marca sin afectar a las demás; una fuente que no contesta hace que la página espere su límite, lo diga y no muestre el mensaje del fallo |
 | `npm test` | Correcto: 164 archivos, 1980 pruebas |
 | `npm run lint` y `npm run typecheck` | Correctos |
 | `npm run build` | **No lo corrí en local** (lo cubre el CI) |
