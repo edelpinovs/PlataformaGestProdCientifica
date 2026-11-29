@@ -97,9 +97,10 @@ export function mapearEntradaScopus(
 
   // Revista, ISSN e ISBN
   const revista = textoScopus(entry["prism:publicationName"]) || null;
-  const issn = normalizarIssnIsbn(
-    textoScopus(entry["prism:issn"]) || textoScopus(entry["prism:eIssn"]) || textoScopus(entry["prism:isbn"]),
-  );
+  // Solo hay un campo: un libro o capítulo se identifica por su ISBN; lo demás, por el ISSN de la revista o serie.
+  const issnRevista = textoScopus(entry["prism:issn"]) || textoScopus(entry["prism:eIssn"]);
+  const isbn = textoScopus(entry["prism:isbn"]);
+  const issn = normalizarIssnIsbn(tipo === "LIBRO" || tipo === "CAPITULO" ? isbn || issnRevista : issnRevista || isbn);
 
   // Citas
   let citas: number | undefined;
@@ -138,7 +139,7 @@ export async function consultarScopus(
   profesor: { id: number; scopusId?: string | null; orcid?: string | null },
   anio?: number,
   apiKeyParam?: string,
-): Promise<{ publicaciones: PublicacionCandidata[]; error?: string }> {
+): Promise<{ publicaciones: PublicacionCandidata[]; error?: string; omitidas?: number }> {
   const apiKey = apiKeyParam || process.env.SCOPUS_API_KEY;
   if (!apiKey) {
     return { publicaciones: [], error: "NO_API_KEY" };
@@ -160,6 +161,7 @@ export async function consultarScopus(
 
   const query = consultas[0];
   const publicaciones: PublicacionCandidata[] = [];
+  let omitidas = 0;
   let start = 0;
   // Algunas claves limitan el tamaño de página según su nivel de servicio.
   // La paginación permite recuperar todas las obras con páginas de 25.
@@ -194,9 +196,9 @@ export async function consultarScopus(
 
     for (const e of entries) {
       if (typeof e !== "object" || e === null || e["error"]) continue;
-      // Una entrada con una forma inesperada se omite sin perder el resto de la fuente (#396).
+      // Una entrada con una forma inesperada se omite sin perder el resto de la fuente (#396) y se cuenta.
       let pub: PublicacionCandidata | null = null;
-      try { pub = mapearEntradaScopus(e, profesor.id); } catch { pub = null; }
+      try { pub = mapearEntradaScopus(e, profesor.id); } catch { omitidas++; }
       if (pub) {
         publicaciones.push(pub);
       }
@@ -205,7 +207,7 @@ export async function consultarScopus(
     start += entries.length;
   }
 
-  return { publicaciones };
+  return { publicaciones, ...(omitidas ? { omitidas } : {}) };
 }
 
 /**

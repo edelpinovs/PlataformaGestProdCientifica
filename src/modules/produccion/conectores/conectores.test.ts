@@ -88,6 +88,13 @@ describe("conectores de fuentes externas (RF-020)", () => {
       expect(resultado?.anio).toBe(2024);
     });
 
+    it("con ISSN e ISBN, un libro guarda el ISBN y un artículo el ISSN", () => {
+      const ambos = { "prism:issn": "1234-5678", "prism:isbn": [{ "$": "978-0-000-00000-2" }], "dc:title": "Obra ficticia" };
+      expect(mapearEntradaScopus({ ...ambos, subtypeDescription: "Book" }, 1)?.isbnIssn).toBe("9780000000002");
+      expect(mapearEntradaScopus({ ...ambos, subtypeDescription: "Book Chapter" }, 1)?.isbnIssn).toBe("9780000000002");
+      expect(mapearEntradaScopus({ ...ambos, subtypeDescription: "Article" }, 1)?.isbnIssn).toBe("12345678");
+    });
+
     it("textoScopus acepta texto, número, objeto con «$» y listas, y deja vacío lo demás", () => {
       expect(textoScopus("  Revista   ficticia ")).toBe("Revista ficticia");
       expect(textoScopus(12)).toBe("12");
@@ -110,6 +117,7 @@ describe("conectores de fuentes externas (RF-020)", () => {
       const r = await consultarScopus({ id: 1, scopusId: "57200000000" }, 2024, "clave-ficticia");
       expect(r.error).toBeUndefined();
       expect(r.publicaciones.map((p) => p.titulo)).toEqual(["Obra ficticia A", "Libro ficticio de prueba"]);
+      expect(r.omitidas).toBe(1);
     });
 
     it("3b. Scopus: un profesor con 150 obras devuelve las 150 paginadas", async () => {
@@ -222,6 +230,15 @@ describe("conectores de fuentes externas (RF-020)", () => {
       const r = await consultarOpenAlex({ id: 1, orcid: "0000-0001-2345-6789" });
       expect(r.publicaciones).toHaveLength(150);
     });
+
+    it("revisión del #397: una obra ilegible se omite, se cuenta y no se pierde el resto", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => respuestaJson({ meta: { next_cursor: null },
+        results: [{ title: "Obra ficticia A" }, { title: "Obra ficticia ilegible", doi: DOI_QUE_ROMPE }, null, { title: "Obra ficticia B" }] })));
+      const r = await consultarOpenAlex({ id: 1, orcid: "0000-0001-2345-6789" });
+      expect(r.publicaciones.map((p) => p.titulo)).toEqual(["Obra ficticia A", "Obra ficticia B"]);
+      expect(r.omitidas).toBe(1);
+      expect(r.error).toBeUndefined();
+    });
   });
 
   describe("conector ORCID", () => {
@@ -294,6 +311,19 @@ describe("conectores de fuentes externas (RF-020)", () => {
       );
       const r = await consultarOrcid({ id: 1, orcid: "0000-0001-2345-6789" }, 2024);
       expect(r.publicaciones.map((p) => p.titulo)).toEqual(["Obra de 2024"]);
+    });
+
+    it("revisión del #397: una obra cuyas representaciones no se leen se cuenta; si otra representación sirve, no", async () => {
+      const resumen = (titulo: string, doi?: string) => ({ title: { title: { value: titulo } }, type: "journal-article",
+        ...(doi ? { "external-ids": { "external-id": [{ "external-id-type": "doi", "external-id-value": doi }] } } : {}) });
+      vi.stubGlobal("fetch", vi.fn(async () => respuestaJson({ group: [
+        { "work-summary": [resumen("Obra ficticia A")] },
+        { "work-summary": [resumen("Obra ficticia ilegible", DOI_QUE_ROMPE)] },
+        { "work-summary": [resumen("Representación ilegible", DOI_QUE_ROMPE), resumen("Obra ficticia B")] },
+      ] })));
+      const r = await consultarOrcid({ id: 1, orcid: "0000-0001-2345-6789" });
+      expect(r.publicaciones.map((p) => p.titulo)).toEqual(["Obra ficticia A", "Obra ficticia B"]);
+      expect(r.omitidas).toBe(1);
     });
   });
 

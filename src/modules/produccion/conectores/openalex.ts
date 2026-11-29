@@ -111,7 +111,7 @@ export async function consultarOpenAlex(
   profesor: { id: number; orcid?: string | null },
   anio?: number,
   apiKeyParam?: string,
-): Promise<{ publicaciones: PublicacionCandidata[]; error?: string }> {
+): Promise<{ publicaciones: PublicacionCandidata[]; error?: string; omitidas?: number }> {
   if (!profesor.orcid) {
     return { publicaciones: [] };
   }
@@ -124,6 +124,7 @@ export async function consultarOpenAlex(
 
   const apiKey = apiKeyParam || process.env.OPENALEX_API_KEY;
   const publicaciones: PublicacionCandidata[] = [];
+  let omitidas = 0;
   let cursor: string | null = "*";
 
   while (cursor) {
@@ -149,7 +150,9 @@ export async function consultarOpenAlex(
 
     const results = resp.data.results || [];
     for (const w of results) {
-      const pub = mapearObraOpenAlex(w, profesor.id);
+      // Una obra con una forma inesperada se omite y se cuenta, sin perder el resto (#396).
+      let pub: PublicacionCandidata | null = null;
+      try { pub = typeof w === "object" && w !== null ? mapearObraOpenAlex(w, profesor.id) : null; } catch { omitidas++; }
       if (pub) {
         publicaciones.push(pub);
       }
@@ -159,5 +162,5 @@ export async function consultarOpenAlex(
     if (results.length === 0) break;
   }
 
-  return { publicaciones };
+  return { publicaciones, ...(omitidas ? { omitidas } : {}) };
 }

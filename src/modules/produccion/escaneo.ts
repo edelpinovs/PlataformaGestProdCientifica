@@ -84,6 +84,8 @@ export type ResumenEscaneo = {
   autoriasCreadas: number;
   coautoriasDetectadas: number;
   autoriasRechazadasOmitidas?: number;
+  /** Obras que una fuente devolvió pero no se pudieron leer y se omitieron (#396). */
+  obrasIlegibles?: number;
   errores: string[];
   consultasFuentes?: ConsultaFuente[];
   procedencia?: { publicacionId: number; fuentes: FuentePublicacion[] }[];
@@ -97,6 +99,7 @@ async function consultarPeriodo(
   consultar: (profesor: ProfesorParaEscaneo, anio?: number) => Promise<{
     publicaciones: PublicacionCandidata[];
     error?: string;
+    omitidas?: number;
   }>,
   profesor: ProfesorParaEscaneo,
   anioInicial: number,
@@ -104,13 +107,15 @@ async function consultarPeriodo(
   inicio: Date,
 ) {
   const publicaciones: PublicacionCandidata[] = [];
+  let omitidas = 0;
   const anioFinal = anioExplicito ?? inicio.getUTCFullYear();
   for (let anio = Math.min(anioInicial, anioFinal); anio <= anioFinal; anio++) {
     const resultado = await consultar(profesor, anio);
     if (resultado.error) return { publicaciones: [], error: resultado.error };
     publicaciones.push(...resultado.publicaciones);
+    omitidas += resultado.omitidas ?? 0;
   }
-  return { publicaciones };
+  return { publicaciones, omitidas };
 }
 
 /**
@@ -190,7 +195,7 @@ export async function ejecutarEscaneo(
         const sinIdentificador = (fuente === "ORCID" || fuente === "OPENALEX") ? !prof.orcid
           : fuente === "SCOPUS" ? !(prof.scopusId || prof.orcid)
           : fuente === "GOOGLE_SCHOLAR" ? !prof.scholarId : !prof.orcid;
-        let res: { publicaciones: PublicacionCandidata[]; error?: string };
+        let res: { publicaciones: PublicacionCandidata[]; error?: string; omitidas?: number };
         if (sinIdentificador) res = { publicaciones: [], error: "FALTA_IDENTIFICADOR" };
         else {
           await informarFuenteSinBloquear(opciones, fuente);
@@ -217,6 +222,7 @@ export async function ejecutarEscaneo(
           resumen.consultasFuentes!.push({ profesorId: prof.id, fuente, estado: "INCIDENCIA", cantidad: 0 });
         } else {
           todasCandidatas.push(...res.publicaciones);
+          if (res.omitidas) resumen.obrasIlegibles = (resumen.obrasIlegibles ?? 0) + res.omitidas;
           cortesPendientes.push({ profesorId: prof.id, fuente });
           resumen.consultasFuentes!.push({ profesorId: prof.id, fuente, estado: res.publicaciones.length ? "COMPLETADA" : "SIN_RESULTADOS", cantidad: res.publicaciones.length });
         }
