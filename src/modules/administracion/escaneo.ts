@@ -124,3 +124,60 @@ export function textoAvance(avance: number, total: number): string {
   if (total <= 0) return "Sin profesores en el lote";
   return `${avance} de ${total} ${total === 1 ? "profesor revisado" : "profesores revisados"}`;
 }
+
+// Configuración de las fuentes (issue 279), solo lectura. Reúne en un lugar qué fuente necesita clave y
+// si la tiene, sin mover la pantalla de Scopus (sigue en Producción, solo ADMINISTRADOR) ni duplicar su
+// lógica. Recibe únicamente si cada valor existe: nunca el valor de una clave ni de una variable.
+
+export type EstadoConfiguracionFuente = "configurada" | "sin-configurar" | "opcional" | "sin-clave" | "no-comprobada";
+
+export type FilaConfiguracionFuente = {
+  fuente: FuenteEscaneo;
+  nombre: string;
+  estado: EstadoConfiguracionFuente;
+  detalle: string;
+};
+
+export type ConfiguracionDeFuentes = {
+  /** Estado de la clave de Scopus, o null si no se pudo leer. */
+  scopus: { configurada: boolean; origen: string } | null;
+  /** Hay una clave de SerpAPI (Google Scholar) en el servidor. */
+  serpapi: boolean;
+  /** Hay una clave de OpenAlex en el servidor. */
+  openalexClave: boolean;
+  /** Hay un correo de contacto (Crossref u OpenAlex) en el servidor. */
+  correoContacto: boolean;
+};
+
+export const ETIQUETA_CONFIGURACION: Record<EstadoConfiguracionFuente, string> = {
+  configurada: "Configurada",
+  "sin-configurar": "Sin configurar",
+  opcional: "Opcional, sin configurar",
+  "sin-clave": "No necesita clave",
+  "no-comprobada": "No se pudo comprobar",
+};
+
+/** Una fila por fuente, en el orden de Producción. La clave de Scopus se administra en «Configurar Scopus». */
+export function configuracionDeFuentes(datos: ConfiguracionDeFuentes): FilaConfiguracionFuente[] {
+  const fila = (fuente: FuenteEscaneo, estado: EstadoConfiguracionFuente, detalle: string): FilaConfiguracionFuente =>
+    ({ fuente, nombre: NOMBRES_FUENTE[fuente], estado, detalle });
+
+  const porFuente: Record<FuenteEscaneo, FilaConfiguracionFuente> = {
+    ORCID: fila("ORCID", "sin-clave", "Consulta pública por el ORCID de cada profesor."),
+    OPENALEX: datos.openalexClave
+      ? fila("OPENALEX", "configurada", "Con clave en el servidor.")
+      : fila("OPENALEX", "opcional", "Funciona sin clave; la clave es opcional."),
+    SCOPUS: !datos.scopus
+      ? fila("SCOPUS", "no-comprobada", "No se pudo leer la configuración. Revisa la conexión a la base.")
+      : datos.scopus.configurada
+        ? fila("SCOPUS", "configurada", `Origen: ${datos.scopus.origen.toLowerCase()}. Se administra en «Configurar Scopus».`)
+        : fila("SCOPUS", "sin-configurar", "Sin la clave no se buscan publicaciones en Scopus. Se configura en «Configurar Scopus»."),
+    CROSSREF: datos.correoContacto
+      ? fila("CROSSREF", "configurada", "Con correo de contacto en el servidor.")
+      : fila("CROSSREF", "opcional", "Funciona sin clave; el correo de contacto es opcional."),
+    GOOGLE_SCHOLAR: datos.serpapi
+      ? fila("GOOGLE_SCHOLAR", "configurada", "Con clave de SerpAPI en el servidor.")
+      : fila("GOOGLE_SCHOLAR", "sin-configurar", "Sin la clave de SerpAPI la búsqueda en Google Scholar falla. Se configura en el servidor."),
+  };
+  return FUENTES_ESCANEO.map((fuente) => porFuente[fuente]);
+}

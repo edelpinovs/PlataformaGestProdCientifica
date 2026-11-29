@@ -7,14 +7,17 @@ import { Aviso, claseBotonSecundario, claseTabla, EstadoVacio, EtiquetaEstado, P
 import { requireModulo } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import {
+  configuracionDeFuentes,
   controlesEscaneo,
   estaSinAvance,
+  ETIQUETA_CONFIGURACION,
   resumirFuentes,
   resumirTrabajos,
   sinAvanceDesde,
   textoAvance,
   VENTANA_DIAS,
   ventanaDesde,
+  type EstadoConfiguracionFuente,
   type EstadoTrabajo,
 } from "@/modules/administracion/escaneo";
 import { ESTADOS_HISTORIAL } from "@/modules/produccion/historial";
@@ -29,6 +32,12 @@ const TIPO_ESTADO: Record<EstadoTrabajo, "exito" | "aviso" | "error"> = {
   EN_PROCESO: "aviso",
   FALLIDO: "error",
   CANCELADO: "aviso", // issue 279: detenido a petición
+};
+
+const TIPO_CONFIGURACION: Partial<Record<EstadoConfiguracionFuente, "exito" | "aviso">> = {
+  configurada: "exito",
+  "sin-configurar": "aviso",
+  "no-comprobada": "aviso",
 };
 
 // Resumen de solo lectura de lo que guarda el motor de escaneo. Iniciar, reintentar y continuar
@@ -70,6 +79,15 @@ export default async function EscaneoPage() {
     cortes.map((c) => ({ fuente: c.fuente, profesores: c._count._all, ultimaFecha: c._max.ultimaFecha })),
     activos,
   );
+
+  // Solo se pasa si cada valor existe: nunca el valor de una clave ni de una variable de entorno.
+  const existe = (valor: string | undefined) => Boolean(valor?.trim());
+  const configuracion = configuracionDeFuentes({
+    scopus,
+    serpapi: existe(process.env.SERPAPI_API_KEY),
+    openalexClave: existe(process.env.OPENALEX_API_KEY),
+    correoContacto: existe(process.env.CROSSREF_MAILTO) || existe(process.env.OPENALEX_EMAIL),
+  });
 
   const tarjetas = [
     { texto: "Último escaneo", cifra: resumen.ultimo ? ESTADOS_HISTORIAL[resumen.ultimo.estado] : "Ninguno", nota: resumen.ultimo ? fechaHora.format(resumen.ultimo.creadoEn) : "Aún no se ha ejecutado" },
@@ -160,19 +178,24 @@ export default async function EscaneoPage() {
         )}
       </Panel>
 
-      <Panel titulo="Fuentes y acciones">
+      <Panel titulo="Configuración de las fuentes" descripcion="Qué fuente necesita clave y si la tiene. Solo se muestra si existe, nunca su valor.">
+        <ul className="flex flex-col">
+          {configuracion.map((c) => (
+            <li key={c.fuente} className="flex flex-wrap items-center justify-between gap-3 border-b border-linea py-3 text-sm last:border-0">
+              <div className="flex flex-col">
+                <span className="text-texto">{c.nombre}</span>
+                <span className="text-xs text-texto-3">{c.detalle}</span>
+              </div>
+              {TIPO_CONFIGURACION[c.estado]
+                ? <EtiquetaEstado tipo={TIPO_CONFIGURACION[c.estado]!}>{ETIQUETA_CONFIGURACION[c.estado]}</EtiquetaEstado>
+                : <span className="text-xs text-texto-3">{ETIQUETA_CONFIGURACION[c.estado]}</span>}
+            </li>
+          ))}
+        </ul>
+      </Panel>
+
+      <Panel titulo="Acciones">
         <div className="flex flex-col gap-4">
-          <p className="text-sm text-texto-2">
-            Clave de Scopus:{" "}
-            {scopus ? (
-              <>
-                <strong className="text-texto">{scopus.configurada ? "configurada" : "sin configurar"}</strong>
-                {scopus.configurada && ` (origen: ${scopus.origen.toLowerCase()})`}.
-              </>
-            ) : (
-              <strong className="text-texto">no se pudo comprobar ahora.</strong>
-            )}
-          </p>
           <Aviso tipo="aviso">Administración y Coordinación pueden iniciar, reintentar o continuar un escaneo desde «Escaneo». Desde aquí puedes consultarlo y administrar la clave de Scopus.</Aviso>
           <div className="flex flex-wrap gap-3">
             <Link href="/produccion/escaneo" className={claseBotonSecundario}>Escaneo</Link>
