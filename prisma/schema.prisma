@@ -186,6 +186,8 @@ model Profesor {
   reconocimientosProdep ReconocimientoProdep[]
   cuerposAcademicos     IntegranteCa[]
   cuerposLiderados      CuerpoAcademico[]           @relation("LiderCa")
+  historialCa           HistorialCa[]               @relation("HistorialCaProfesor")
+  historialCaComoLider  HistorialCa[]               @relation("HistorialCaLiderAnterior")
   lgacs                 Lgac[]
   participaciones       ParticipacionConvocatoria[]
   renglonesResultado    RenglonResultado[] // RF-018: renglones de listados oficiales que coincidieron
@@ -282,6 +284,7 @@ model CuerpoAcademico {
   lider           Profesor?          @relation("LiderCa", fields: [liderId], references: [id])
   integrantes     IntegranteCa[]
   lgacs           Lgac[]
+  historial       HistorialCa[]
 }
 
 model IntegranteCa {
@@ -291,6 +294,33 @@ model IntegranteCa {
   profesor   Profesor        @relation(fields: [profesorId], references: [id])
 
   @@id([cuerpoId, profesorId])
+}
+
+// D-310: altas y bajas de integrantes y cambios de líder. No guarda nivel, vigencia ni LGAC.
+// La fecha efectiva la indica quien registra el cambio; registradoEn es el momento del guardado.
+// Si se borra a la persona del directorio, la entrada se conserva con el profesor en NULL (SET NULL a propósito) y
+// la pantalla la muestra como «una persona que ya no está en el directorio». El historial se borra con su cuerpo.
+enum TipoHistorialCa {
+  ALTA_INTEGRANTE
+  BAJA_INTEGRANTE
+  CAMBIO_LIDER
+}
+
+model HistorialCa {
+  id              Int             @id @default(autoincrement())
+  cuerpoId        Int
+  cuerpo          CuerpoAcademico @relation(fields: [cuerpoId], references: [id], onDelete: Cascade)
+  tipo            TipoHistorialCa
+  profesorId      Int?
+  profesor        Profesor?       @relation("HistorialCaProfesor", fields: [profesorId], references: [id])
+  liderAnteriorId Int?
+  liderAnterior   Profesor?       @relation("HistorialCaLiderAnterior", fields: [liderAnteriorId], references: [id])
+  fechaEfectiva   DateTime        @db.Date
+  registradoEn    DateTime        @default(now())
+  actorId         String?         @db.Uuid
+  actorCorreo     String
+
+  @@index([cuerpoId, fechaEfectiva])
 }
 
 model Lgac {

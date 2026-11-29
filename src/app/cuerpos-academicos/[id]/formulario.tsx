@@ -10,6 +10,25 @@ import { asignarIntegrante, guardarLider, type EstadoLider } from "./actions";
 
 export type OpcionProfesor = { id: number; etiqueta: string; prodepActivo: boolean };
 
+export function CampoFecha({
+  valor,
+  error = false,
+  alCambiar,
+}: {
+  valor?: string;
+  error?: boolean;
+  alCambiar?: () => void;
+}) {
+  return (
+    <label className={claseEtiqueta}>
+      Fecha del cambio
+      <input type="date" name="fechaEfectiva" defaultValue={valor || undefined} onChange={alCambiar}
+        aria-invalid={error || undefined} className={claseCampo(error)} />
+      <span className="text-xs font-normal text-texto-3">Si la dejas vacía, se usa hoy. No puede ser posterior a hoy.</span>
+    </label>
+  );
+}
+
 export function OpcionesProfesor({ candidatos }: { candidatos: OpcionProfesor[] }) {
   const { conProdep, sinProdep } = agruparCandidatos(candidatos);
   return (
@@ -63,6 +82,7 @@ export function RegistrarIntegrante({
             alSeleccionar={() => marcarCambios()}
             error={estado.campo === "profesorId" ? estado.error : undefined}
           />
+          <CampoFecha valor={valor("fechaEfectiva")} error={estado.campo === "fechaEfectiva"} alCambiar={marcarCambios} />
         </>
       )}
     </ModalAlta>
@@ -95,6 +115,7 @@ export function FormularioLider({
             ))}
           </select>
         </label>
+        <CampoFecha valor={estado.valores?.fechaEfectiva} error={estado.campo === "fechaEfectiva"} />
         <button type="submit" disabled={enviando} className={claseBoton}>
           {enviando ? "Guardando…" : "Designar"}
         </button>

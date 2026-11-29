@@ -12,6 +12,7 @@ const dobles = vi.hoisted(() => ({
   auditoria: { create: vi.fn() },
   cuerpoAcademico: { findUnique: vi.fn(), deleteMany: vi.fn(), updateMany: vi.fn() },
   integranteCa: { findMany: vi.fn(), deleteMany: vi.fn() },
+  historialCa: { createMany: vi.fn() },
   profesor: { findUnique: vi.fn() },
   lgac: { findFirst: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn() },
 }));

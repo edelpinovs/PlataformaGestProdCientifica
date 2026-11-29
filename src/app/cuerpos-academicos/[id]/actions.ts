@@ -9,6 +9,15 @@ import { registrarAuditoria } from "@/lib/auditoria";
 import { prisma } from "@/lib/prisma";
 import { eventoAuditoria, resumenEliminacion } from "@/modules/administracion/auditoria";
 import {
+  entradaAlta,
+  entradaBaja,
+  entradaCambioLider,
+  entradasDeEdicion,
+  hoyDeMexico,
+  revisarFechaEfectiva,
+  type EntradaHistorial,
+} from "@/modules/cuerpos-academicos/historial";
+import {
   altaIntegrante,
   nombreProfesor,
   revisarAltaIntegrante,
@@ -30,15 +39,15 @@ import { idDeFormulario } from "@/modules/catalogos/comun";
 
 export type EstadoFilaIntegrante = {
   error?: string;
-  campo?: "profesorId";
-  valores?: { profesorId: string };
+  campo?: "profesorId" | "fechaEfectiva";
+  valores?: { profesorId: string; fechaEfectiva?: string };
 };
 
 export type EstadoLider = {
   error?: string;
-  campo?: "profesorId";
+  campo?: "profesorId" | "fechaEfectiva";
   designado?: string;
-  valores?: { profesorId: string };
+  valores?: { profesorId: string; fechaEfectiva?: string };
 };
 
 export type ValoresLgac = { nombre: string; descripcion: string; profesorIds: string[] };
@@ -107,6 +116,32 @@ function ruta(cuerpoId: number) {
   return `/cuerpos-academicos/${cuerpoId}`;
 }
 
+function leerFecha(formData: FormData) {
+  const texto = String(formData.get("fechaEfectiva") ?? "");
+  // «Hoy» es el de México: con hoyUtc(), de noche el historial anotaría el día siguiente (revisión del #490).
+  return { texto, resultado: revisarFechaEfectiva(texto, hoyDeMexico()) };
+}
+
+async function anotarHistorial(
+  tx: Prisma.TransactionClient,
+  cuerpoId: number,
+  actor: { id: string; correo: string },
+  entradas: EntradaHistorial[],
+) {
+  if (entradas.length === 0) return;
+  await tx.historialCa.createMany({
+    data: entradas.map((entrada) => ({
+      cuerpoId,
+      tipo: entrada.tipo,
+      profesorId: entrada.profesorId,
+      liderAnteriorId: entrada.liderAnteriorId,
+      fechaEfectiva: entrada.fechaEfectiva,
+      actorId: actor.id,
+      actorCorreo: actor.correo,
+    })),
+  });
+}
+
 function leerProfesorId(formData: FormData, campo = "profesorId") {
   const id = Number(formData.get(campo));
   return Number.isInteger(id) && id > 0 ? id : null;
@@ -120,9 +155,12 @@ export async function asignarIntegrante(
   _: EstadoAlta,
   formData: FormData,
 ): Promise<EstadoAlta> {
-  await requireModulo("cuerpos-academicos");
+  const actor = await requireModulo("cuerpos-academicos");
 
-  const valores = { profesorId: String(formData.get("profesorId") ?? "") };
+  const fecha = leerFecha(formData);
+  const valores = { profesorId: String(formData.get("profesorId") ?? ""), fechaEfectiva: fecha.texto };
+  if (!fecha.resultado.ok) return { error: fecha.resultado.error, campo: "fechaEfectiva", valores };
+  const dia = fecha.resultado.fecha;
   const datos = altaIntegrante.safeParse({
     cuerpoId: String(formData.get("cuerpoId") ?? ""),
     profesorId: valores.profesorId,
@@ -143,7 +181,10 @@ export async function asignarIntegrante(
   if (problema) return { error: problema.mensaje, campo: problema.campo, valores };
 
   try {
-    await prisma.integranteCa.create({ data: { cuerpoId, profesorId } });
+    await prisma.$transaction(async (tx) => {
+      await tx.integranteCa.create({ data: { cuerpoId, profesorId } });
+      await anotarHistorial(tx, cuerpoId, actor, [entradaAlta(profesorId, dia)]);
+    });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
       return { error: "Ese profesor ya es integrante de este cuerpo académico.", campo: "profesorId", valores };
@@ -164,13 +205,14 @@ export async function cambiarIntegrante(
   _: EstadoFilaIntegrante,
   formData: FormData,
 ): Promise<EstadoFilaIntegrante> {
-  await requireModulo("cuerpos-academicos");
+  const actor = await requireModulo("cuerpos-academicos");
 
   const cuerpoId = leerProfesorId(formData, "cuerpoId");
   const profesorIdActual = leerProfesorId(formData, "id");
   if (!cuerpoId || !profesorIdActual) return { error: NO_CUERPO };
 
-  const valores = { profesorId: String(formData.get("profesorId") ?? "") };
+  const fecha = leerFecha(formData);
+  const valores = { profesorId: String(formData.get("profesorId") ?? ""), fechaEfectiva: fecha.texto };
   const datos = altaIntegrante.safeParse({ cuerpoId: String(cuerpoId), profesorId: valores.profesorId });
   if (!datos.success) {
     return { error: datos.error.issues[0].message, campo: "profesorId", valores };
@@ -194,6 +236,8 @@ export async function cambiarIntegrante(
   if (datos.data.profesorId === profesorIdActual) {
     redirect(destinoEditado, RedirectType.replace);
   }
+  if (!fecha.resultado.ok) return { error: fecha.resultado.error, campo: "fechaEfectiva", valores };
+  const dia = fecha.resultado.fecha;
 
   try {
     await prisma.$transaction(async (tx) => {
@@ -207,6 +251,9 @@ export async function cambiarIntegrante(
         data: { liderId: null },
       });
       await desvincularDeLgacs(tx, cuerpoId, profesorIdActual);
+      const entradas = entradasDeEdicion(profesorIdActual, datos.data.profesorId, dia);
+      if (dejaDeSerLider) entradas.push(entradaCambioLider(null, profesorIdActual, dia));
+      await anotarHistorial(tx, cuerpoId, actor, entradas);
     });
   } catch (e) {
     if (e instanceof Error && e.message === "NO_INTEGRANTE") {
@@ -233,6 +280,10 @@ export async function quitarIntegrante(
   const cuerpoId = leerProfesorId(formData, "cuerpoId");
   const profesorId = leerProfesorId(formData, "id");
   if (!cuerpoId || !profesorId) return { error: NO_CUERPO };
+
+  const fecha = leerFecha(formData);
+  if (!fecha.resultado.ok) return { error: fecha.resultado.error, campo: "fechaEfectiva", valores: { profesorId: String(profesorId), fechaEfectiva: fecha.texto } };
+  const dia = fecha.resultado.fecha;
 
   const integrantes = await integrantesDe(cuerpoId);
   const motivo = revisarBajaIntegrante(profesorId, integrantes);
@@ -269,6 +320,9 @@ export async function quitarIntegrante(
         data: { liderId: null },
       });
       await desvincularDeLgacs(tx, cuerpoId, profesorId);
+      const entradas = [entradaBaja(profesorId, dia)];
+      if (eraLider) entradas.push(entradaCambioLider(null, profesorId, dia));
+      await anotarHistorial(tx, cuerpoId, actor, entradas);
     });
   } catch (e) {
     if (e instanceof Error && e.message === "NO_INTEGRANTE") {
@@ -290,9 +344,10 @@ export async function guardarLider(
   _: EstadoLider,
   formData: FormData,
 ): Promise<EstadoLider> {
-  await requireModulo("cuerpos-academicos");
+  const actor = await requireModulo("cuerpos-academicos");
 
-  const valores = { profesorId: String(formData.get("profesorId") ?? "") };
+  const fecha = leerFecha(formData);
+  const valores = { profesorId: String(formData.get("profesorId") ?? ""), fechaEfectiva: fecha.texto };
   const datos = designarLider.safeParse({
     cuerpoId: String(formData.get("cuerpoId") ?? ""),
     profesorId: valores.profesorId,
@@ -310,10 +365,21 @@ export async function guardarLider(
 
   const problema = revisarDesignacionLider(profesorId, integrantes);
   if (problema) return { error: problema.mensaje, campo: "profesorId", valores };
+  if (cuerpo.liderId === profesorId) {
+    const nombre = integrantes.find((i) => i.profesorId === profesorId)?.nombre ?? "integrante";
+    return { designado: mensajeTrasDesignar(nombre, true) };
+  }
+  if (!fecha.resultado.ok) return { error: fecha.resultado.error, campo: "fechaEfectiva", valores };
+  const dia = fecha.resultado.fecha;
 
-  const { count } = await prisma.cuerpoAcademico.updateMany({
-    where: filtroLiderIntegrante(cuerpoId, profesorId),
-    data: { liderId: profesorId },
+  const count = await prisma.$transaction(async (tx) => {
+    const escrito = await tx.cuerpoAcademico.updateMany({
+      where: filtroLiderIntegrante(cuerpoId, profesorId),
+      data: { liderId: profesorId },
+    });
+    if (escrito.count === 0) return 0;
+    await anotarHistorial(tx, cuerpoId, actor, [entradaCambioLider(profesorId, cuerpo.liderId, dia)]);
+    return escrito.count;
   });
   if (count === 0) {
     const sigue = await prisma.cuerpoAcademico.findUnique({ where: { id: cuerpoId }, select: { id: true } });

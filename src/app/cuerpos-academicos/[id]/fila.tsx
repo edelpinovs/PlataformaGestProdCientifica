@@ -15,7 +15,7 @@ import {
   ICONOS,
 } from "@/components/ui";
 import { cambiarIntegrante, quitarIntegrante, type EstadoFilaIntegrante } from "./actions";
-import { OpcionesProfesor, type OpcionProfesor } from "./formulario";
+import { CampoFecha, OpcionesProfesor, type OpcionProfesor } from "./formulario";
 
 type Integrante = {
   profesorId: number;
@@ -110,6 +110,7 @@ function Edicion({
               <OpcionesProfesor candidatos={opciones} />
             </select>
           </label>
+          <CampoFecha valor={estado.valores?.fechaEfectiva} error={estado.campo === "fechaEfectiva"} />
           <div className="flex gap-2">
             <button type="submit" disabled={guardando} className={claseBoton}>
               {guardando ? "Guardando…" : "Guardar"}
@@ -140,21 +141,23 @@ function Confirmacion({
         <form action={eliminar} className="flex flex-col gap-3 rounded-xl bg-peligro-suave p-4">
           <input type="hidden" name="id" value={integrante.profesorId} />
           <input type="hidden" name="cuerpoId" value={cuerpoId} />
-          {estado.error ? (
+          <CampoFecha valor={estado.valores?.fechaEfectiva} error={estado.campo === "fechaEfectiva"} />
+          {estado.error && estado.campo !== "fechaEfectiva" ? (
             <Aviso tipo="error">{estado.error}</Aviso>
           ) : (
             <p className="text-sm text-texto">
               ¿Quitar a <strong>{integrante.nombre}</strong> de este cuerpo académico?
             </p>
           )}
+          {estado.campo === "fechaEfectiva" && estado.error && <Aviso tipo="error">{estado.error}</Aviso>}
           <div className="flex gap-2">
-            {!estado.error && (
+            {(!estado.error || estado.campo === "fechaEfectiva") && (
               <button type="submit" disabled={eliminando} className={claseBotonPeligro}>
                 {eliminando ? "Quitando…" : "Eliminar"}
               </button>
             )}
             <button type="button" onClick={cerrar} className={claseBotonSecundario} autoFocus>
-              {estado.error ? "Cerrar" : "Cancelar"}
+              {estado.error && estado.campo !== "fechaEfectiva" ? "Cerrar" : "Cancelar"}
             </button>
           </div>
         </form>
