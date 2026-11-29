@@ -195,6 +195,7 @@ export async function consultarScopus(
     if (entries.length === 0) break;
 
     for (const e of entries) {
+      // Scopus responde con una entrada `{ error }` cuando no hay resultados: no es una obra y no se cuenta como omitida.
       if (typeof e !== "object" || e === null || e["error"]) continue;
       // Una entrada con una forma inesperada se omite sin perder el resto de la fuente (#396) y se cuenta.
       let pub: PublicacionCandidata | null = null;

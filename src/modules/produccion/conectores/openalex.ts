@@ -150,7 +150,8 @@ export async function consultarOpenAlex(
 
     const results = resp.data.results || [];
     for (const w of results) {
-      // Una obra con una forma inesperada se omite y se cuenta, sin perder el resto (#396).
+      // Una obra con una forma inesperada se omite y se cuenta, sin perder el resto (#396). Un elemento que ni siquiera
+      // es un objeto (null o texto) no es una obra: se salta sin contarlo (revisión del #475).
       let pub: PublicacionCandidata | null = null;
       try { pub = typeof w === "object" && w !== null ? mapearObraOpenAlex(w, profesor.id) : null; } catch { omitidas++; }
       if (pub) {

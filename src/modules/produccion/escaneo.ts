@@ -105,6 +105,9 @@ async function consultarPeriodo(
   anioInicial: number,
   anioExplicito: number | undefined,
   inicio: Date,
+  // ORCID no filtra por año en la petición: cada llamada recibe todas las obras del perfil y filtra después, así que
+  // cada una reporta las mismas ilegibles. Con `true` se toma el mayor conteo y no la suma (revisión del #475).
+  repiteObras = false,
 ) {
   const publicaciones: PublicacionCandidata[] = [];
   let omitidas = 0;
@@ -113,7 +116,7 @@ async function consultarPeriodo(
     const resultado = await consultar(profesor, anio);
     if (resultado.error) return { publicaciones: [], error: resultado.error };
     publicaciones.push(...resultado.publicaciones);
-    omitidas += resultado.omitidas ?? 0;
+    omitidas = repiteObras ? Math.max(omitidas, resultado.omitidas ?? 0) : omitidas + (resultado.omitidas ?? 0);
   }
   return { publicaciones, omitidas };
 }
@@ -208,7 +211,7 @@ export async function ejecutarEscaneo(
             res = await consultarPeriodo((profesor,anio) => conectores.consultarScopus(profesor,anio,clave),prof,desde!,anios?.hasta,inicioEscaneo);
           } else {
             const consultar = fuente === "ORCID" ? conectores.consultarOrcid : conectores.consultarOpenAlex;
-            res = desde === undefined ? await consultar(prof) : await consultarPeriodo(consultar,prof,desde,anios?.hasta,inicioEscaneo);
+            res = desde === undefined ? await consultar(prof) : await consultarPeriodo(consultar,prof,desde,anios?.hasta,inicioEscaneo,fuente === "ORCID");
           }
         }
         // Las fuentes responden por año: con un rango solo se guardan las obras con fecha dentro (#266).
