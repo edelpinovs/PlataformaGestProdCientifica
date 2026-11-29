@@ -7,11 +7,11 @@ Revisión del [PR #480](https://github.com/edelpinovs/PlataformaGestProdCientifi
 | PR | #480 (`Closes #186`) |
 | Autora | @marisleidysvazquez8293-arch |
 | Rama | `feat/M4-D-214-altas-modal` → `main` |
-| Commit revisado | `48d3eb7`. Va **66 commits detrás de `main`**; se mezcla sin conflictos |
-| Fecha de la revisión | 2026-11-29 |
+| Commits revisados | `48d3eb7` (primera revisión, 2026-11-29). **Segunda revisión:** `a4be881`, con `main` mezclado en `a53454c`; va 2 commits detrás y se mezcla sin conflictos |
+| Fecha de la revisión | 2026-11-29 (primera y segunda) |
 | Revisó | @edelpinovs (I1), con Claude Code |
 | Entorno | Local (Windows 10, Node 24), en una carpeta aparte (`git worktree`), con `main` mezclado. Sin base de datos y sin `next dev` |
-| Resultado | **Solicitar cambios (menores).** La migración a `ModalAlta` y `SelectorProfesor` sigue el contrato y la pauta. Pero el PR no trae ninguna prueba (hallazgo 1), el selector ya no deja ver quién tiene PRODEP vigente al elegir el primer integrante (hallazgo 2), y el plan de pruebas está sin hacer (hallazgo 3) |
+| Resultado | **Segunda revisión: aprobable con comentarios.** Los tres hallazgos de la primera quedaron atendidos: hay pruebas de las tres acciones (hallazgo 1), el primer integrante solo se elige entre quienes tienen PRODEP vigente (hallazgo 2) y la rama está al día, con el plan de pruebas marcado (hallazgo 3). Queda pendiente la revisión en el navegador, que nadie pudo hacer porque pide sesión. *Primera revisión: solicitar cambios (menores).* |
 
 ## 1. Alcance
 
@@ -92,8 +92,43 @@ La primera opción no toca piezas compartidas.
 - **El commit no cita el requisito** (RF-012, RF-013 y RF-015). La descripción del PR usa encabezados en inglés (*Summary*, *Test plan*) y termina con «Made with Cursor».
 - **`PAUTA_VISUAL.md`** cambia una línea de estado. Es correcto, solo conviene saberlo, porque es un documento común.
 
-## 5. Lo que no se probó
+## 5. Segunda revisión (commit `a4be881`)
 
-- **El navegador.** No abrí las pantallas: el alta, el teclado, Escape, el foco ni los tres temas. Tampoco lo declara el PR (hallazgo 3).
+### Qué cambió
+
+| Archivo | Cambio |
+|---|---|
+| `cuerpos-academicos/actions.test.ts` (nuevo, 5 pruebas) | `registrarCuerpo`: permiso primero, éxito sin `redirect`, error con `campo` y `valores` en español, clave repetida y `P2002` |
+| `[id]/actions.test.ts` (nuevo, 7 pruebas) | `asignarIntegrante` y `registrarLgac`: permiso primero, éxito sin `redirect`, error con `campo` y `valores`, integrante repetido (`P2002`), LGAC con varios integrantes (y uno repetido), LGAC sin integrantes y con nombre repetido |
+| `[id]/page.tsx` y `[id]/formulario.tsx` | Si el cuerpo no tiene integrantes, el selector recibe solo a quienes tienen PRODEP vigente y el modal lo explica. Si nadie lo tiene, se muestra el aviso en lugar del botón |
+| Descripción del PR | En español, con el plan de pruebas marcado. Declara que la revisión visual no se pudo hacer porque la vista pide sesión |
+
+### Verificaciones
+
+| Verificación | Resultado |
+|---|---|
+| `npm test` (PR mezclado con `main`) | Correcto: 168 archivos, 2025 pruebas; las de `src/app/cuerpos-academicos` son 20 en 3 archivos |
+| `npm run lint` | Correcto |
+| `npm run typecheck` | Correcto |
+| `npm run build` | Correcto |
+| CI de GitHub (`verificar`) y vista previa de Vercel | Correctos |
+
+### Estado de los hallazgos
+
+| Hallazgo | Estado |
+|---|---|
+| 1. Sin pruebas | **Atendido.** Las 12 pruebas nuevas cubren lo que se pidió. Las pruebas comprueban que no se llama a `redirect`, así que fallarían si se volviera a redirigir. Usan solo datos ficticios |
+| 2. PRODEP al elegir el primer integrante | **Atendido** con la opción que no toca `src/components/`. El filtro usa `tieneProdepActivo`, la misma regla del servidor, y el servidor la sigue comprobando |
+| 3. Plan de pruebas y rama atrasada | **Atendido en parte.** La rama está al día y el plan declara pruebas, lint, typecheck y build. **La revisión en claro, oscuro y celular sigue sin hacerse:** la autora la declara como no hecha |
+
+### Detalles que siguen
+
+- **El filtro del primer integrante vive en la página.** No tiene prueba propia, porque no está en una función pura. Es una línea y usa `tieneProdepActivo`, que ya tiene prueba. Se puede dejar así.
+- **El aviso de éxito de `ModalAlta` en el detalle** sigue hablando de búsqueda, filtros y página. No cambió, porque es de la pieza compartida.
+- **Qué falta antes de integrar:** que una persona con sesión revise en la vista previa el alta de los tres registros, Escape, cancelar con cambios, un error que conserve los datos y el primer integrante solo con PRODEP, en claro, oscuro y celular. Si lo hace quien aprueba, que lo anote en el PR.
+
+## 6. Lo que no se probó
+
+- **El navegador.** Ni en la primera ni en la segunda revisión abrí las pantallas: el alta, el teclado, Escape, el foco ni los tres temas. Para verlas hace falta sesión, y no escribo contraseñas. La autora tampoco pudo, y lo declara.
 - **La base real.** No registré cuerpos, integrantes ni LGAC.
 - **Límite de esta revisión:** el revisor (I1) es otra persona que la autora. La revisión la hizo un agente, así que la aprobación en GitHub queda a cargo de I1 (D-006).
