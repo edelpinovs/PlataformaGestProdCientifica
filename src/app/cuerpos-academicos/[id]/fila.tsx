@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import {
   Aviso,
-  claseAccionFila,
+  claseAccionIcono,
   claseBoton,
   claseBotonPeligro,
   claseBotonSecundario,
@@ -11,6 +11,8 @@ import {
   claseEtiqueta,
   claseTabla,
   EtiquetaEstado,
+  Icono,
+  ICONOS,
 } from "@/components/ui";
 import { cambiarIntegrante, quitarIntegrante, type EstadoFilaIntegrante } from "./actions";
 import { OpcionesProfesor, type OpcionProfesor } from "./formulario";
@@ -65,15 +67,17 @@ export function FilaIntegrante({
           <span className="text-texto-3">Sin PRODEP vigente</span>
         )}
       </td>
-      <td className={`${claseTabla.celda} pr-0 text-right whitespace-nowrap`}>
-        <button type="button" onClick={() => setModo("editar")} className={claseAccionFila()}
-          aria-label={`Editar integrante ${integrante.nombre}`}>
-          Editar
-        </button>
-        <button type="button" onClick={() => setModo("eliminar")} className={claseAccionFila(true)}
-          aria-label={`Quitar integrante ${integrante.nombre}`}>
-          Eliminar
-        </button>
+      <td className={`${claseTabla.celda} pr-0 text-right`}>
+        <div className="flex justify-end gap-1">
+          <button type="button" onClick={() => setModo("editar")} className={claseAccionIcono()}
+            aria-label={`Editar integrante ${integrante.nombre}`} title="Editar">
+            <Icono d={ICONOS.editar} />
+          </button>
+          <button type="button" onClick={() => setModo("eliminar")} className={claseAccionIcono(true)}
+            aria-label={`Quitar integrante ${integrante.nombre}`} title="Quitar">
+            <Icono d={ICONOS.eliminar} />
+          </button>
+        </div>
       </td>
     </tr>
   );
