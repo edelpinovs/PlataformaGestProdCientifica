@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
-import { Aviso, claseBoton, claseCampo, claseEtiqueta } from "@/components/ui";
+import { ModalAlta } from "@/components/modal-alta";
+import { claseCampo, claseEtiqueta } from "@/components/ui";
 import { ETIQUETA_NIVEL, NIVELES_CONSOLIDACION } from "@/modules/cuerpos-academicos/cuerpo";
 import { registrarCuerpo, type EstadoCuerpo, type ValoresCuerpo } from "./actions";
 
@@ -82,20 +82,33 @@ function CamposCuerpo({
   );
 }
 
-export function FormularioCuerpo({ departamentos }: { departamentos: Opcion[] }) {
-  const [estado, accion, enviando] = useActionState<EstadoCuerpo, FormData>(registrarCuerpo, {});
-
+/** D-214: el alta de un cuerpo académico se abre en un modal desde el listado. */
+export function RegistrarCuerpo({ departamentos }: { departamentos: Opcion[] }) {
+  const anio = String(new Date().getFullYear());
   return (
-    <form key={estado.registrado ?? "formulario"} action={accion} className="flex flex-col gap-3">
-      <CamposCuerpo valores={estado.valores} campo={estado.campo} departamentos={departamentos} />
-      <button type="submit" disabled={enviando} className={`${claseBoton} self-start`}>
-        {enviando ? "Registrando…" : "Registrar"}
-      </button>
-      {estado.error && <Aviso tipo="error">{estado.error}</Aviso>}
-      {estado.registrado && (
-        <Aviso tipo="exito">Se registró «{estado.registrado}».</Aviso>
+    <ModalAlta
+      titulo="Registrar cuerpo académico"
+      textoBoton="Registrar cuerpo académico"
+      descripcion="La clave no se repite y el cuerpo pertenece a un departamento."
+      accion={registrarCuerpo}
+    >
+      {({ estado, valor }) => (
+        <CamposCuerpo
+          departamentos={departamentos}
+          campo={estado.campo as EstadoCuerpo["campo"]}
+          valores={{
+            clave: valor("clave"),
+            nombre: valor("nombre"),
+            nivel: valor("nivel"),
+            areaProdep: valor("areaProdep"),
+            disciplina: valor("disciplina"),
+            departamentoId: valor("departamentoId"),
+            anioRegistro: valor("anioRegistro", anio),
+            anioVencimiento: valor("anioVencimiento", String(Number(anio) + 3)),
+          }}
+        />
       )}
-    </form>
+    </ModalAlta>
   );
 }
 

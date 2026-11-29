@@ -2,9 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
+import type { EstadoAlta } from "@/components/modal-alta-logica";
 import { Prisma } from "@/generated/prisma/client";
 import { requireModulo } from "@/lib/auth/session";
+import { registrarAuditoria } from "@/lib/auditoria";
 import { prisma } from "@/lib/prisma";
+import { eventoAuditoria, resumenEliminacion } from "@/modules/administracion/auditoria";
 import {
   altaIntegrante,
   nombreProfesor,
@@ -25,13 +28,6 @@ import {
 import { altaLgac, idsDeProfesores, revisarLgac } from "@/modules/cuerpos-academicos/lgac";
 import { idDeFormulario } from "@/modules/catalogos/comun";
 
-export type EstadoIntegrante = {
-  error?: string;
-  campo?: "profesorId";
-  asignado?: string;
-  valores?: { profesorId: string };
-};
-
 export type EstadoFilaIntegrante = {
   error?: string;
   campo?: "profesorId";
@@ -50,7 +46,7 @@ export type ValoresLgac = { nombre: string; descripcion: string; profesorIds: st
 export type EstadoLgac = {
   error?: string;
   campo?: "nombre" | "descripcion" | "profesorIds";
-  registrada?: string;
+  exito?: string;
   valores?: ValoresLgac;
 };
 
@@ -119,10 +115,11 @@ function leerProfesorId(formData: FormData, campo = "profesorId") {
 const NO_CUERPO = "Ese cuerpo académico ya no existe. Recarga la página.";
 
 // CU-008: asigna un profesor de tiempo completo como integrante (RF-013).
+// D-214: se abre en un modal, así que no redirige: `exito` cierra el modal y un error conserva los valores.
 export async function asignarIntegrante(
-  _: EstadoIntegrante,
+  _: EstadoAlta,
   formData: FormData,
-): Promise<EstadoIntegrante> {
+): Promise<EstadoAlta> {
   await requireModulo("cuerpos-academicos");
 
   const valores = { profesorId: String(formData.get("profesorId") ?? "") };
@@ -159,7 +156,7 @@ export async function asignarIntegrante(
 
   revalidatePath(ruta(cuerpoId));
   revalidatePath("/cuerpos-academicos");
-  return { asignado: nombreProfesor(profesor!) };
+  return { exito: `Se asignó a ${nombreProfesor(profesor!)} como integrante.` };
 }
 
 // #59: cambia el profesor del vínculo con las mismas reglas del alta.
@@ -231,7 +228,7 @@ export async function quitarIntegrante(
   _: EstadoFilaIntegrante,
   formData: FormData,
 ): Promise<EstadoFilaIntegrante> {
-  await requireModulo("cuerpos-academicos");
+  const actor = await requireModulo("cuerpos-academicos");
 
   const cuerpoId = leerProfesorId(formData, "cuerpoId");
   const profesorId = leerProfesorId(formData, "id");
@@ -242,16 +239,31 @@ export async function quitarIntegrante(
   if (motivo) return { error: motivo };
 
   const nombre = integrantes.find((i) => i.profesorId === profesorId)?.nombre ?? "integrante";
-  const cuerpo = await prisma.cuerpoAcademico.findUnique({
-    where: { id: cuerpoId },
-    select: { liderId: true },
-  });
+  const [cuerpo, profesor] = await Promise.all([
+    prisma.cuerpoAcademico.findUnique({
+      where: { id: cuerpoId },
+      select: { clave: true, liderId: true },
+    }),
+    prisma.profesor.findUnique({ where: { id: profesorId }, select: { codigo: true } }),
+  ]);
   const eraLider = cuerpo?.liderId === profesorId;
+  const clave = cuerpo?.clave ?? String(cuerpoId);
+  const identificador = profesor?.codigo ? `con código ${profesor.codigo}` : `con id ${profesorId}`;
 
   try {
     await prisma.$transaction(async (tx) => {
       const { count } = await tx.integranteCa.deleteMany({ where: { cuerpoId, profesorId } });
       if (count === 0) throw new Error("NO_INTEGRANTE");
+      await registrarAuditoria(
+        tx,
+        eventoAuditoria(
+          "registro.eliminado",
+          actor,
+          { tipo: "IntegranteCa", id: `${cuerpoId}-${profesorId}` },
+          resumenEliminacion("al integrante", `${identificador} del cuerpo académico «${clave}»`),
+          "cuerpos-academicos",
+        ),
+      );
       await tx.cuerpoAcademico.updateMany({
         where: { id: cuerpoId, liderId: profesorId },
         data: { liderId: null },
@@ -346,7 +358,8 @@ async function lineasDelCa(cuerpoId: number) {
 }
 
 // RF-015 · CU-009: registra una LGAC del CA con integrantes vinculados.
-export async function registrarLgac(_: EstadoLgac, formData: FormData): Promise<EstadoLgac> {
+// D-214: se abre en un modal, así que no redirige: `exito` cierra el modal y un error conserva los valores.
+export async function registrarLgac(_: EstadoAlta, formData: FormData): Promise<EstadoAlta> {
   await requireModulo("cuerpos-academicos");
 
   const valores = valoresLgacDe(formData);
@@ -385,7 +398,7 @@ export async function registrarLgac(_: EstadoLgac, formData: FormData): Promise<
 
   revalidatePath(ruta(cuerpoId));
   revalidatePath("/cuerpos-academicos");
-  return { registrada: datos.data.nombre };
+  return { exito: `Se registró la LGAC «${datos.data.nombre}» correctamente.` };
 }
 
 // #59: edita nombre, descripción e integrantes de la línea.
@@ -436,16 +449,34 @@ export async function editarLgac(_: EstadoFilaLgac, formData: FormData): Promise
 
 // #59: elimina la LGAC del CA.
 export async function eliminarLgac(_: EstadoFilaLgac, formData: FormData): Promise<EstadoFilaLgac> {
-  await requireModulo("cuerpos-academicos");
+  const actor = await requireModulo("cuerpos-academicos");
 
   const id = idDeFormulario(formData);
   const cuerpoId = leerProfesorId(formData, "cuerpoId");
   if (!id || !cuerpoId) return { error: NO_LGAC };
 
-  const actual = await prisma.lgac.findFirst({ where: { id, cuerpoId }, select: { nombre: true } });
+  const actual = await prisma.lgac.findFirst({
+    where: { id, cuerpoId },
+    select: { nombre: true, cuerpo: { select: { clave: true } } },
+  });
   if (!actual) return { error: NO_LGAC };
 
-  const { count } = await prisma.lgac.deleteMany({ where: { id, cuerpoId } });
+  const count = await prisma.$transaction(async (tx) => {
+    const borrado = await tx.lgac.deleteMany({ where: { id, cuerpoId } });
+    if (borrado.count > 0) {
+      await registrarAuditoria(
+        tx,
+        eventoAuditoria(
+          "registro.eliminado",
+          actor,
+          { tipo: "Lgac", id: String(id) },
+          resumenEliminacion("la LGAC", `${id} del cuerpo académico «${actual.cuerpo.clave}»`),
+          "cuerpos-academicos",
+        ),
+      );
+    }
+    return borrado.count;
+  });
   if (count === 0) return { error: NO_LGAC };
 
   revalidatePath(ruta(cuerpoId));

@@ -1,9 +1,12 @@
 "use client";
 
 import { useActionState } from "react";
+import { ModalAlta } from "@/components/modal-alta";
+import { SelectorProfesor } from "@/components/selector-profesor";
 import { Aviso, claseBoton, claseCampo, claseEtiqueta } from "@/components/ui";
+import type { OpcionProfesor as OpcionSelector } from "@/lib/selectores/profesor";
 import { agruparCandidatos } from "@/modules/cuerpos-academicos/integrantes";
-import { asignarIntegrante, guardarLider, type EstadoIntegrante, type EstadoLider } from "./actions";
+import { asignarIntegrante, guardarLider, type EstadoLider } from "./actions";
 
 export type OpcionProfesor = { id: number; etiqueta: string; prodepActivo: boolean };
 
@@ -29,39 +32,40 @@ export function OpcionesProfesor({ candidatos }: { candidatos: OpcionProfesor[] 
   );
 }
 
-export function FormularioIntegrante({
+/** D-214 y D-215: el alta de un integrante se abre en un modal y elige con búsqueda. */
+export function RegistrarIntegrante({
   cuerpoId,
-  candidatos,
-  avisoInicial,
+  opciones,
+  primero = false,
 }: {
   cuerpoId: number;
-  candidatos: OpcionProfesor[];
-  avisoInicial?: string;
+  opciones: OpcionSelector[];
+  /** Sin integrantes, el selector solo recibe a quien tiene PRODEP vigente. */
+  primero?: boolean;
 }) {
-  const [estado, accion, enviando] = useActionState<EstadoIntegrante, FormData>(asignarIntegrante, {});
-
   return (
-    <form key={estado.asignado ?? estado.error ?? "formulario"} action={accion} className="flex flex-col gap-3">
-      <input type="hidden" name="cuerpoId" value={cuerpoId} />
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-        <label className={`${claseEtiqueta} flex-1`}>
-          Profesor de tiempo completo
-          <select name="profesorId" required defaultValue={estado.valores?.profesorId ?? ""}
-            aria-invalid={estado.campo === "profesorId"} className={claseCampo(estado.campo === "profesorId")}>
-            <option value="" disabled>Elige un profesor</option>
-            <OpcionesProfesor candidatos={candidatos} />
-          </select>
-        </label>
-        <button type="submit" disabled={enviando} className={claseBoton}>
-          {enviando ? "Asignando…" : "Asignar"}
-        </button>
-      </div>
-      {estado.error && <Aviso tipo="error">{estado.error}</Aviso>}
-      {!estado.error && avisoInicial && <Aviso tipo="aviso">{avisoInicial}</Aviso>}
-      {estado.asignado && (
-        <Aviso tipo="exito">Se asignó a {estado.asignado} como integrante.</Aviso>
+    <ModalAlta
+      titulo="Registrar integrante"
+      textoBoton="Registrar integrante"
+      descripcion={primero
+        ? "El primer integrante debe tener PRODEP vigente. Aquí solo aparecen quienes lo tienen."
+        : "Solo profesores de tiempo completo y activos. El servidor vuelve a comprobarlo al guardar."}
+      accion={asignarIntegrante}
+    >
+      {({ estado, enviando, valor, marcarCambios }) => (
+        <>
+          <input type="hidden" name="cuerpoId" value={cuerpoId} />
+          <SelectorProfesor
+            opciones={opciones}
+            etiqueta="Profesor de tiempo completo"
+            valorInicial={Number(valor("profesorId")) || undefined}
+            deshabilitado={enviando}
+            alSeleccionar={() => marcarCambios()}
+            error={estado.campo === "profesorId" ? estado.error : undefined}
+          />
+        </>
       )}
-    </form>
+    </ModalAlta>
   );
 }
 

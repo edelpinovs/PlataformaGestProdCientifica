@@ -2,9 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
+import type { EstadoAlta } from "@/components/modal-alta-logica";
 import { Prisma } from "@/generated/prisma/client";
 import { requireModulo } from "@/lib/auth/session";
+import { registrarAuditoria } from "@/lib/auditoria";
 import { prisma } from "@/lib/prisma";
+import { eventoAuditoria, resumenEliminacion } from "@/modules/administracion/auditoria";
 import { cuerpoAcademico, motivoNoEliminable, revisarCuerpo } from "@/modules/cuerpos-academicos/cuerpo";
 
 export type ValoresCuerpo = {
@@ -21,7 +24,7 @@ export type ValoresCuerpo = {
 export type EstadoCuerpo = {
   error?: string;
   campo?: keyof ValoresCuerpo;
-  registrado?: string;
+  exito?: string;
   valores?: ValoresCuerpo;
 };
 
@@ -60,7 +63,8 @@ function leerId(formData: FormData) {
 }
 
 // CU-007: el administrador o coordinador registra un Cuerpo Académico (RF-012).
-export async function registrarCuerpo(_: EstadoCuerpo, formData: FormData): Promise<EstadoCuerpo> {
+// D-214: se abre en un modal, así que no redirige: `exito` cierra el modal y un error conserva los valores.
+export async function registrarCuerpo(_: EstadoAlta, formData: FormData): Promise<EstadoAlta> {
   await requireModulo("cuerpos-academicos");
 
   const valores = leerValores(formData);
@@ -87,7 +91,7 @@ export async function registrarCuerpo(_: EstadoCuerpo, formData: FormData): Prom
 
   revalidatePath("/cuerpos-academicos");
   revalidatePath("/");
-  return { registrado: datos.data.nombre };
+  return { exito: `Se registró «${datos.data.nombre}» correctamente.` };
 }
 
 // #59: cambia los datos del CA con las mismas reglas del registro.
@@ -126,24 +130,45 @@ export async function editarCuerpo(_: EstadoFila, formData: FormData): Promise<E
 }
 
 // #59: elimina un CA solo si no tiene integrantes ni LGAC.
+// #379: el borrado y su constancia en la bitácora se guardan juntos o no se guarda ninguno.
 export async function eliminarCuerpo(_: EstadoFila, formData: FormData): Promise<EstadoFila> {
-  await requireModulo("cuerpos-academicos");
+  const actor = await requireModulo("cuerpos-academicos");
 
   const id = leerId(formData);
   if (!id) return { error: NO_EXISTE };
 
   const cuerpo = await prisma.cuerpoAcademico.findUnique({
     where: { id },
-    select: { nombre: true, _count: { select: { integrantes: true, lgacs: true } } },
+    select: { clave: true, nombre: true, _count: { select: { integrantes: true, lgacs: true } } },
   });
   if (!cuerpo) return { error: NO_EXISTE };
 
   const motivo = motivoNoEliminable(cuerpo.nombre, cuerpo._count.integrantes, cuerpo._count.lgacs);
   if (motivo) return { error: motivo };
 
-  const { count } = await prisma.cuerpoAcademico.deleteMany({
-    where: { id, integrantes: { none: {} }, lgacs: { none: {} } },
-  });
+  let count = 0;
+  try {
+    count = await prisma.$transaction(async (tx) => {
+      const borrado = await tx.cuerpoAcademico.deleteMany({
+        where: { id, integrantes: { none: {} }, lgacs: { none: {} } },
+      });
+      if (borrado.count > 0) {
+        await registrarAuditoria(
+          tx,
+          eventoAuditoria(
+            "registro.eliminado",
+            actor,
+            { tipo: "CuerpoAcademico", id: String(id) },
+            resumenEliminacion("el cuerpo académico", `«${cuerpo.clave}» (id ${id})`),
+            "cuerpos-academicos",
+          ),
+        );
+      }
+      return borrado.count;
+    });
+  } catch (e) {
+    if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2003")) throw e;
+  }
   if (count === 0) {
     const actual = await prisma.cuerpoAcademico.findUnique({
       where: { id },
