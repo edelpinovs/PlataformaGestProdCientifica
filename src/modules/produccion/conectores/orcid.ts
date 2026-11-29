@@ -119,7 +119,7 @@ export function mapearObraOrcid(
 export async function consultarOrcid(
   profesor: { id: number; orcid?: string | null; nombres?: string; apellidos?: string },
   anio?: number,
-): Promise<{ publicaciones: PublicacionCandidata[]; error?: string }> {
+): Promise<{ publicaciones: PublicacionCandidata[]; error?: string; omitidas?: number }> {
   if (!profesor.orcid) {
     return { publicaciones: [] };
   }
@@ -139,11 +139,17 @@ export async function consultarOrcid(
       ? `${profesor.apellidos}, ${profesor.nombres}`
       : undefined;
 
+  let omitidas = 0;
   for (const g of groups) {
     const summaries = (g["work-summary"] as Record<string, unknown>[]) || [];
+    // Una obra cuyas representaciones no se pueden leer se omite y se cuenta, sin perder el resto (#396).
+    let leida = false;
+    let fallos = 0;
     for (const w of summaries) {
-      const pub = mapearObraOrcid(g, w, profesor.id, nombreCompleto);
+      let pub: PublicacionCandidata | null = null;
+      try { pub = mapearObraOrcid(g, w, profesor.id, nombreCompleto); } catch { fallos++; continue; }
       if (pub) {
+        leida = true;
         if (anio && pub.anio !== anio) {
           continue;
         }
@@ -151,7 +157,8 @@ export async function consultarOrcid(
         break; // Tomar la primera representación válida del grupo
       }
     }
+    if (!leida && fallos) omitidas++;
   }
 
-  return { publicaciones };
+  return { publicaciones, ...(omitidas ? { omitidas } : {}) };
 }

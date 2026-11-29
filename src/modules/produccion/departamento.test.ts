@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { condicionDepartamento, departamentoEsquema, opcionesDepartamento, SIN_DEPARTAMENTO, textoDepartamento } from "./departamento";
+import { fraseDepartamento, condicionDepartamento, departamentoEsquema, opcionesDepartamento, SIN_DEPARTAMENTO, textoDepartamento } from "./departamento";
 
 const departamentos = [{ id: 3, nombre: "Departamento Ficticio", nomenclatura: "DFI" }];
 
@@ -25,6 +25,11 @@ describe("filtro por departamento (Escanear y Publicaciones)", () => {
       { valor: "3", texto: "Departamento Ficticio (DFI)" },
       { valor: SIN_DEPARTAMENTO, texto: "Sin departamento" },
     ]);
+  });
+
+  it("arma la frase del alcance por el valor, sin paréntesis dobles", () => {
+    expect(fraseDepartamento("3", departamentos)).toBe("de Departamento Ficticio (DFI)");
+    expect(fraseDepartamento(SIN_DEPARTAMENTO, departamentos)).toBe("sin departamento");
   });
 
   it("nombra el departamento elegido para los resúmenes", () => {

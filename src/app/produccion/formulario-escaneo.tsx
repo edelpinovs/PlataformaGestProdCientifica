@@ -11,7 +11,7 @@ import { SelectorProfesor } from "@/components/selector-profesor";
 import { ANIO_MINIMO_ESCANEO, MAXIMO_ANIOS_RANGO, type RangoEscaneo } from "@/modules/produccion/rango-escaneo";
 import { resumenBusqueda } from "@/modules/produccion/resumen-busqueda";
 import { hoyMexico } from "@/modules/produccion/fechas-escaneo";
-import { opcionesDepartamento, textoDepartamento, type Departamento } from "@/modules/produccion/departamento";
+import { fraseDepartamento, opcionesDepartamento, type Departamento } from "@/modules/produccion/departamento";
 
 function BotonEscanear({ enCurso, continuar, periodo }: { enCurso: boolean; continuar: boolean; periodo: boolean }) {
   const { pending } = useFormStatus();
@@ -195,7 +195,7 @@ export function FormularioEscaneo({
         </div>
 
         <div className="flex flex-col gap-4 border-t border-linea pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <p aria-live="polite" className="text-sm text-texto-2">{resumenBusqueda({ fuentes: fuentesMostradas, profesor: nombreElegido, departamento: departamentoMostrado ? textoDepartamento(departamentoMostrado, departamentos) : "", desde: desdeMostrado, hasta: hastaMostrado })}</p>
+          <p aria-live="polite" className="text-sm text-texto-2">{resumenBusqueda({ fuentes: fuentesMostradas, profesor: nombreElegido, departamento: departamentoMostrado ? fraseDepartamento(departamentoMostrado, departamentos) : "", desde: desdeMostrado, hasta: hastaMostrado })}</p>
           <BotonEscanear enCurso={Boolean(estado.pendiente)} continuar={Boolean(estado.continuar)} periodo={Boolean(desdeMostrado)} />
         </div>
       </form>

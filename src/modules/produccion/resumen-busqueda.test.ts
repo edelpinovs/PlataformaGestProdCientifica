@@ -8,11 +8,11 @@ describe("RF-020: resumen de la búsqueda antes de escanear", () => {
   });
 
   it("con «todos» nombra el departamento elegido o a quienes no tienen uno", () => {
-    expect(resumenBusqueda({ fuentes: ["ORCID"], profesor: "todos", departamento: "Departamento Ficticio (DFI)", desde: "", hasta: "" }))
+    expect(resumenBusqueda({ fuentes: ["ORCID"], profesor: "todos", departamento: "de Departamento Ficticio (DFI)", desde: "", hasta: "" }))
       .toBe("Se buscará en ORCID, para los profesores activos de Departamento Ficticio (DFI), sin periodo fijo, desde la última búsqueda de cada fuente.");
     expect(resumenBusqueda({ fuentes: ["ORCID"], profesor: "todos", departamento: "sin departamento", desde: "", hasta: "" }))
       .toContain("para los profesores activos sin departamento,");
-    expect(resumenBusqueda({ fuentes: ["ORCID"], profesor: "Persona Ficticia", departamento: "Departamento Ficticio (DFI)", desde: "", hasta: "" }))
+    expect(resumenBusqueda({ fuentes: ["ORCID"], profesor: "Persona Ficticia", departamento: "de Departamento Ficticio (DFI)", desde: "", hasta: "" }))
       .toContain("para Persona Ficticia,");
   });
 

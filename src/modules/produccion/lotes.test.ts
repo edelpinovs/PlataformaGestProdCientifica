@@ -48,6 +48,14 @@ describe("RF-020: reglas de lotes", () => {
     const invalido = datosLoteEsquema.safeParse({ version: 1, profesoresIds: [1], indice: 0, desde: "2024-02-30", resumen: resumenVacio() });
     expect(invalido.success).toBe(false);
   });
+  it("acumula las obras ilegibles entre profesores y admite trabajos sin ese contador", () => {
+    const datos: DatosLote = { version: 1, profesoresIds: [1, 2], indice: 0, resumen: resumenVacio() };
+    const uno = avanzarLote(datos, { ...resumenVacio(), obrasIlegibles: 2 });
+    expect(avanzarLote(uno, { ...resumenVacio(), obrasIlegibles: 1 }).resumen.obrasIlegibles).toBe(3);
+    expect(avanzarLote(datos, resumenVacio()).resumen.obrasIlegibles).toBeUndefined();
+    expect(datosLoteEsquema.parse({ ...datos, resumen: { ...resumenVacio(), obrasIlegibles: 4 } }).resumen.obrasIlegibles).toBe(4);
+  });
+
   it("rechaza índices fuera de la instantánea", () => {
     expect(datosLoteEsquema.safeParse({ version: 1, profesoresIds: [1], indice: 2, resumen: resumenVacio() }).success).toBe(false);
   });

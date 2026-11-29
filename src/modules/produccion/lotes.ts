@@ -35,6 +35,7 @@ export const datosLoteEsquema = z.object({
     consultasFuentes: z.array(consultaFuenteEsquema).optional(),
     procedencia: z.array(z.object({ publicacionId: entero, fuentes: z.array(fuentePublicacionEnum) })).optional(),
     autoriasRechazadasOmitidas: entero.optional().default(0),
+    obrasIlegibles: entero.optional(),
   }),
 }).refine((datos) => datos.indice <= datos.profesoresIds.length, {
   error: "El avance supera la cantidad de profesores del escaneo.",
@@ -78,6 +79,7 @@ export function avanzarLote(datos: DatosLote, resultado: ResumenEscaneo): DatosL
   }
   resumen.procedencia = [...procedencias].map(([publicacionId,fuentes]) => ({ publicacionId, fuentes: [...fuentes] }));
   resumen.autoriasRechazadasOmitidas = (resumen.autoriasRechazadasOmitidas ?? 0) + (resultado.autoriasRechazadasOmitidas ?? 0);
+  if (resultado.obrasIlegibles) resumen.obrasIlegibles = (resumen.obrasIlegibles ?? 0) + resultado.obrasIlegibles;
   // Limita el JSON guardado cuando las fuentes fallan repetidamente.
   resumen.errores = [...resumen.errores, ...resultado.errores].slice(0, 50);
   return { ...datos, indice: datos.indice + 1, resumen };

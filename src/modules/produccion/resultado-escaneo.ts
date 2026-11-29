@@ -63,9 +63,20 @@ export function presentarResultadoEscaneo(estado: string, datos: unknown) {
     if (nota) linea.detalle = linea.detalle ? `${linea.detalle} · ${nota}` : nota;
   }
   if (conIncidencias && !incidencias.size && !fuentes.some(f => f.estado === "falló")) incidencias.add("El trabajo no pudo completarse. Puedes reintentar el escaneo.");
+  // Revisión del #417: si a nadie se le pudo consultar ninguna fuente, no hubo búsqueda que «finalizar».
+  const sinConsultas = !cancelado && !conIncidencias && todas.some(c => c.estado === "SIN_IDENTIFICADOR")
+    && todas.every(c => c.estado === "SIN_IDENTIFICADOR" || c.estado === "NO_SELECCIONADA");
+  const ilegibles = resumen.obrasIlegibles ?? 0;
+  const avisoIlegibles = ilegibles ? ` ${ilegibles === 1 ? "1 obra recibida no se pudo leer y se omitió" : `${ilegibles} obras recibidas no se pudieron leer y se omitieron`}.` : "";
+  if (sinConsultas) return {
+    tipo: "aviso" as const,
+    mensaje: "No se consultó ninguna fuente: faltan los identificadores de las fuentes elegidas. Regístralos en Profesores y vuelve a buscar.",
+    fuentes, incidencias: [...incidencias], autoriasNuevas: 0,
+    profesorUnico: lectura.data.profesoresIds.length === 1 ? lectura.data.profesoresIds[0] : undefined,
+  };
   return {
     tipo: cancelado || parcial ? "aviso" as const : conIncidencias ? "error" as const : "exito" as const,
-    mensaje: `${cancelado ? "La búsqueda se canceló antes de terminar; se conserva lo guardado hasta ese momento." : parcial ? "Escaneo con resultados parciales." : conIncidencias ? "Escaneo con incidencias." : "Escaneo finalizado."} Publicaciones encontradas: ${resumen.publicacionesEncontradas}. Guardadas o actualizadas: ${resumen.publicacionesGuardadas}. Autorías nuevas: ${resumen.autoriasCreadas}.${resumen.autoriasRechazadasOmitidas ? ` Autorías omitidas por rechazo previo: ${resumen.autoriasRechazadasOmitidas}. No se volvieron a proponer para revisión.` : ""}${!cancelado && !conIncidencias && !resumen.publicacionesEncontradas ? " No se encontraron publicaciones para el periodo consultado." : ""}`,
+    mensaje: `${cancelado ? "La búsqueda se canceló antes de terminar; se conserva lo guardado hasta ese momento." : parcial ? "Escaneo con resultados parciales." : conIncidencias ? "Escaneo con incidencias." : "Escaneo finalizado."} Publicaciones encontradas: ${resumen.publicacionesEncontradas}. Guardadas o actualizadas: ${resumen.publicacionesGuardadas}. Autorías nuevas: ${resumen.autoriasCreadas}.${resumen.autoriasRechazadasOmitidas ? ` Autorías omitidas por rechazo previo: ${resumen.autoriasRechazadasOmitidas}. No se volvieron a proponer para revisión.` : ""}${avisoIlegibles}${!cancelado && !conIncidencias && !resumen.publicacionesEncontradas ? " No se encontraron publicaciones para el periodo consultado." : ""}`,
     fuentes,
     incidencias: [...incidencias],
     // Para enlazar el resultado con Publicaciones (un solo profesor) y con Validación (autorías por revisar).
