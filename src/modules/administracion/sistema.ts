@@ -70,3 +70,68 @@ export function versionCorta(commit: string | undefined): string | null {
   const limpio = commit?.trim();
   return limpio ? limpio.slice(0, 7) : null;
 }
+
+// Fuentes externas (issue 279). Solo se comprueba que respondan, con una consulta pública, liviana y de
+// solo lectura que no lleva claves ni datos de nadie. Scopus y Google Scholar no se consultan: cada
+// consulta gasta su cuota, y Scopus ya tiene su propia fila («Clave de Scopus»).
+
+/** Segundos que se espera a una fuente externa; es más amplio que el de la base porque va por internet. */
+export const LIMITE_FUENTES_MS = 4000;
+
+export type FuenteComprobable = { clave: string; nombre: string; url: string };
+
+export const FUENTES_COMPROBABLES: readonly FuenteComprobable[] = [
+  { clave: "CROSSREF", nombre: "Crossref", url: "https://api.crossref.org/types" },
+  { clave: "OPENALEX", nombre: "OpenAlex", url: "https://api.openalex.org/works?per-page=1&select=id" },
+  { clave: "ORCID", nombre: "ORCID", url: "https://pub.orcid.org/v3.0/search/?q=orcid:0000-0002-1825-0097&rows=0" },
+];
+
+export const FUENTES_SIN_COMPROBAR = "Scopus y Google Scholar no se consultan aquí para no gastar su cuota de consultas.";
+
+export type ResultadoFuente = ResultadoComprobacion & {
+  /** Código HTTP si la fuente contestó; ausente si no hubo respuesta. */
+  codigo?: number;
+};
+
+type Peticion = (
+  url: string,
+  opciones: { signal: AbortSignal; headers: Record<string, string> },
+) => Promise<{ status: number; body?: { cancel(): Promise<void> } | null }>;
+
+/**
+ * Pregunta a una fuente externa con un GET y mide cuánto tarda. Contesta «responde» solo con un código 2xx.
+ * Cancela la petición al pasar `limiteMs`, y un fallo no propaga su mensaje, que podría llevar direcciones.
+ */
+export async function comprobarFuente(
+  url: string,
+  peticion: Peticion = fetch,
+  ahora: () => number = () => performance.now(),
+  limiteMs: number = LIMITE_FUENTES_MS,
+): Promise<ResultadoFuente> {
+  const inicio = ahora();
+  const control = new AbortController();
+  const temporizador = setTimeout(() => control.abort(), limiteMs);
+  try {
+    const respuesta = await peticion(url, { signal: control.signal, headers: { Accept: "application/json" } });
+    // Solo importa el código: se descarta el cuerpo para no dejar la conexión abierta.
+    void respuesta.body?.cancel().catch(() => undefined);
+    return {
+      responde: respuesta.status >= 200 && respuesta.status < 300,
+      agotado: false,
+      codigo: respuesta.status,
+      milisegundos: Math.max(0, Math.round(ahora() - inicio)),
+    };
+  } catch {
+    return { responde: false, agotado: control.signal.aborted, milisegundos: Math.max(0, Math.round(ahora() - inicio)) };
+  } finally {
+    clearTimeout(temporizador);
+  }
+}
+
+/** Texto de la fila de una fuente o del almacenamiento, sin datos técnicos ni mensajes de librerías. */
+export function detalleComprobacion(r: ResultadoFuente, limiteMs: number): string {
+  if (r.responde) return `Respuesta en ${r.milisegundos} ms.`;
+  if (r.agotado) return `No respondió en ${limiteMs / 1000} segundos.`;
+  if (r.codigo !== undefined) return `Respondió con un error (código ${r.codigo}).`;
+  return "No se pudo conectar.";
+}
