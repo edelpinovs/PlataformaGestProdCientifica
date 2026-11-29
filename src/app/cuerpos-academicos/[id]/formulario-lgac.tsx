@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
-import { Aviso, claseBoton, claseCampo, claseEtiqueta } from "@/components/ui";
+import { ModalAlta } from "@/components/modal-alta";
+import { claseCampo, claseEtiqueta } from "@/components/ui";
 import { registrarLgac, type EstadoLgac } from "./actions";
 
 export type IntegranteLgac = { profesorId: number; nombre: string };
@@ -43,27 +43,35 @@ export function CamposLgac({
   );
 }
 
-export function FormularioLgac({
+/** D-214: el alta de una LGAC se abre en un modal desde el detalle del cuerpo. */
+export function RegistrarLgac({
   cuerpoId,
   integrantes,
 }: {
   cuerpoId: number;
   integrantes: IntegranteLgac[];
 }) {
-  const [estado, accion, enviando] = useActionState<EstadoLgac, FormData>(registrarLgac, {});
-  const valores = estado.valores ?? { nombre: "", descripcion: "", profesorIds: [] };
-
   return (
-    <form key={estado.registrada ?? estado.error ?? "lgac"} action={accion} className="flex flex-col gap-4">
-      <input type="hidden" name="cuerpoId" value={cuerpoId} />
-      <CamposLgac integrantes={integrantes} valores={valores} campo={estado.campo} />
-      <button type="submit" disabled={enviando} className={`${claseBoton} self-start`}>
-        {enviando ? "Registrando…" : "Registrar LGAC"}
-      </button>
-      {estado.error && <Aviso tipo="error">{estado.error}</Aviso>}
-      {estado.registrada && (
-        <Aviso tipo="exito">Se registró la LGAC «{estado.registrada}».</Aviso>
-      )}
-    </form>
+    <ModalAlta
+      titulo="Registrar LGAC"
+      textoBoton="Registrar LGAC"
+      descripcion="La línea pertenece a este cuerpo y se vincula a sus integrantes."
+      accion={registrarLgac}
+    >
+      {({ estado, valor }) => {
+        const marcados = estado.valores?.profesorIds;
+        const profesorIds = Array.isArray(marcados) ? marcados : marcados ? [marcados] : [];
+        return (
+          <>
+            <input type="hidden" name="cuerpoId" value={cuerpoId} />
+            <CamposLgac
+              integrantes={integrantes}
+              campo={estado.campo as EstadoLgac["campo"]}
+              valores={{ nombre: valor("nombre"), descripcion: valor("descripcion"), profesorIds }}
+            />
+          </>
+        );
+      }}
+    </ModalAlta>
   );
 }

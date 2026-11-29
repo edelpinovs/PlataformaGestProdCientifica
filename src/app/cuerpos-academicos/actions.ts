@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
+import type { EstadoAlta } from "@/components/modal-alta-logica";
 import { Prisma } from "@/generated/prisma/client";
 import { requireModulo } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
@@ -21,7 +22,7 @@ export type ValoresCuerpo = {
 export type EstadoCuerpo = {
   error?: string;
   campo?: keyof ValoresCuerpo;
-  registrado?: string;
+  exito?: string;
   valores?: ValoresCuerpo;
 };
 
@@ -60,7 +61,8 @@ function leerId(formData: FormData) {
 }
 
 // CU-007: el administrador o coordinador registra un Cuerpo Académico (RF-012).
-export async function registrarCuerpo(_: EstadoCuerpo, formData: FormData): Promise<EstadoCuerpo> {
+// D-214: se abre en un modal, así que no redirige: `exito` cierra el modal y un error conserva los valores.
+export async function registrarCuerpo(_: EstadoAlta, formData: FormData): Promise<EstadoAlta> {
   await requireModulo("cuerpos-academicos");
 
   const valores = leerValores(formData);
@@ -87,7 +89,7 @@ export async function registrarCuerpo(_: EstadoCuerpo, formData: FormData): Prom
 
   revalidatePath("/cuerpos-academicos");
   revalidatePath("/");
-  return { registrado: datos.data.nombre };
+  return { exito: `Se registró «${datos.data.nombre}» correctamente.` };
 }
 
 // #59: cambia los datos del CA con las mismas reglas del registro.

@@ -10,7 +10,7 @@ import {
 } from "@/modules/cuerpos-academicos/cuerpos-listado";
 import { getModulo } from "@/modules/registry";
 import { FilaCuerpo } from "./fila";
-import { FormularioCuerpo } from "./formulario";
+import { RegistrarCuerpo } from "./formulario";
 
 const BASE = "/cuerpos-academicos";
 
@@ -54,15 +54,18 @@ export default async function CuerposAcademicosPage({ searchParams }: PageProps<
   return (
     <Marco correo={perfil.correo} rol={perfil.rol} activo="cuerpos-academicos" titulo={modulo.nombre}
       subtitulo="Registro de CA, integrantes, líder único, LGAC y PRODEP activo.">
-      <Panel titulo="Registrar cuerpo académico" descripcion="RF-012 · CU-007">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="rounded-full bg-marca-suave px-3 py-1 text-xs font-medium text-marca">
+          {new Intl.NumberFormat("es-MX").format(total)} {hayFiltros ? "coinciden" : "registrados"}
+        </span>
         {departamentos.length === 0 ? (
           <EstadoVacio>
             Todo cuerpo académico pertenece a un departamento. Pide a un administrador que registre departamentos en Catálogos.
           </EstadoVacio>
         ) : (
-          <FormularioCuerpo departamentos={departamentos} />
+          <RegistrarCuerpo departamentos={departamentos} />
         )}
-      </Panel>
+      </div>
 
       <Panel titulo={`Registrados (${total})`}>
         {resultado && <div className="mb-4"><Aviso tipo="exito">{resultado}</Aviso></div>}

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
+import type { EstadoAlta } from "@/components/modal-alta-logica";
 import { Prisma } from "@/generated/prisma/client";
 import { requireModulo } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
@@ -25,13 +26,6 @@ import {
 import { altaLgac, idsDeProfesores, revisarLgac } from "@/modules/cuerpos-academicos/lgac";
 import { idDeFormulario } from "@/modules/catalogos/comun";
 
-export type EstadoIntegrante = {
-  error?: string;
-  campo?: "profesorId";
-  asignado?: string;
-  valores?: { profesorId: string };
-};
-
 export type EstadoFilaIntegrante = {
   error?: string;
   campo?: "profesorId";
@@ -50,7 +44,7 @@ export type ValoresLgac = { nombre: string; descripcion: string; profesorIds: st
 export type EstadoLgac = {
   error?: string;
   campo?: "nombre" | "descripcion" | "profesorIds";
-  registrada?: string;
+  exito?: string;
   valores?: ValoresLgac;
 };
 
@@ -119,10 +113,11 @@ function leerProfesorId(formData: FormData, campo = "profesorId") {
 const NO_CUERPO = "Ese cuerpo académico ya no existe. Recarga la página.";
 
 // CU-008: asigna un profesor de tiempo completo como integrante (RF-013).
+// D-214: se abre en un modal, así que no redirige: `exito` cierra el modal y un error conserva los valores.
 export async function asignarIntegrante(
-  _: EstadoIntegrante,
+  _: EstadoAlta,
   formData: FormData,
-): Promise<EstadoIntegrante> {
+): Promise<EstadoAlta> {
   await requireModulo("cuerpos-academicos");
 
   const valores = { profesorId: String(formData.get("profesorId") ?? "") };
@@ -159,7 +154,7 @@ export async function asignarIntegrante(
 
   revalidatePath(ruta(cuerpoId));
   revalidatePath("/cuerpos-academicos");
-  return { asignado: nombreProfesor(profesor!) };
+  return { exito: `Se asignó a ${nombreProfesor(profesor!)} como integrante.` };
 }
 
 // #59: cambia el profesor del vínculo con las mismas reglas del alta.
@@ -346,7 +341,8 @@ async function lineasDelCa(cuerpoId: number) {
 }
 
 // RF-015 · CU-009: registra una LGAC del CA con integrantes vinculados.
-export async function registrarLgac(_: EstadoLgac, formData: FormData): Promise<EstadoLgac> {
+// D-214: se abre en un modal, así que no redirige: `exito` cierra el modal y un error conserva los valores.
+export async function registrarLgac(_: EstadoAlta, formData: FormData): Promise<EstadoAlta> {
   await requireModulo("cuerpos-academicos");
 
   const valores = valoresLgacDe(formData);
@@ -385,7 +381,7 @@ export async function registrarLgac(_: EstadoLgac, formData: FormData): Promise<
 
   revalidatePath(ruta(cuerpoId));
   revalidatePath("/cuerpos-academicos");
-  return { registrada: datos.data.nombre };
+  return { exito: `Se registró la LGAC «${datos.data.nombre}» correctamente.` };
 }
 
 // #59: edita nombre, descripción e integrantes de la línea.

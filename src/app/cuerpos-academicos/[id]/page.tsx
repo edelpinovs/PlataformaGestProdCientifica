@@ -7,8 +7,8 @@ import { ETIQUETA_NIVEL } from "@/modules/cuerpos-academicos/cuerpo";
 import { nombreProfesor, notaSiDejaDeSerLider, tieneProdepActivo } from "@/modules/cuerpos-academicos/integrantes";
 import { FilaIntegrante } from "./fila";
 import { FilaLgac } from "./fila-lgac";
-import { FormularioIntegrante, FormularioLider } from "./formulario";
-import { FormularioLgac } from "./formulario-lgac";
+import { FormularioLider, RegistrarIntegrante } from "./formulario";
+import { RegistrarLgac } from "./formulario-lgac";
 
 export default async function DetalleCuerpoPage({
   params,
@@ -72,13 +72,18 @@ export default async function DetalleCuerpoPage({
   if (!cuerpo) notFound();
 
   const idsIntegrantes = new Set(cuerpo.integrantes.map((i) => i.profesorId));
-  const candidatos = profesoresTc
-    .filter((p) => !idsIntegrantes.has(p.id))
-    .map((p) => ({
-      id: p.id,
-      etiqueta: nombreProfesor(p),
-      prodepActivo: tieneProdepActivo(p.reconocimientosProdep, hoy),
-    }));
+  const disponibles = profesoresTc.filter((p) => !idsIntegrantes.has(p.id));
+  const candidatos = disponibles.map((p) => ({
+    id: p.id,
+    etiqueta: nombreProfesor(p),
+    prodepActivo: tieneProdepActivo(p.reconocimientosProdep, hoy),
+  }));
+  const opcionesIntegrante = disponibles.map((p) => ({
+    id: p.id,
+    nombres: p.nombres,
+    apellidos: p.apellidos,
+    codigo: p.codigo,
+  }));
   const integrantes = cuerpo.integrantes.map((i) => ({
     profesorId: i.profesorId,
     nombre: nombreProfesor(i.profesor),
@@ -108,28 +113,28 @@ export default async function DetalleCuerpoPage({
       titulo={cuerpo.nombre}
       subtitulo={`${cuerpo.clave} · ${ETIQUETA_NIVEL[cuerpo.nivel]} · ${cuerpo.departamento.nombre}`}
       volver={{ href: "/cuerpos-academicos", texto: "Cuerpos académicos" }}>
-      <Panel titulo="Asignar integrante" descripcion="RF-013 · CU-008. Solo profesores de tiempo completo con estatus laboral activo. El primero debe tener PRODEP vigente; después no se quita el último PRODEP que aún esté vigente.">
-        {profesoresTc.length === 0 ? (
-          <EstadoVacio>
-            Aún no hay profesores de tiempo completo en el directorio. Cuando el módulo de Profesores esté en marcha, aparecerán aquí.
-          </EstadoVacio>
-        ) : candidatos.length === 0 ? (
-          <EstadoVacio>Todos los profesores de tiempo completo ya son integrantes de este cuerpo académico.</EstadoVacio>
-        ) : (
-          <FormularioIntegrante
-            cuerpoId={cuerpo.id}
-            candidatos={candidatos}
-            avisoInicial={
-              integrantes.length === 0 && !candidatos.some((c) => c.prodepActivo)
-                ? "Nadie en el directorio tiene Perfil Deseable PRODEP vigente. El primer integrante no se podrá guardar hasta que exista uno."
-                : undefined
-            }
-          />
-        )}
-      </Panel>
-
-      <Panel titulo={`Integrantes (${integrantes.length})`}>
+      <Panel titulo={`Integrantes (${integrantes.length})`} descripcion="RF-013 · CU-008. Solo profesores de tiempo completo con estatus laboral activo. El primero debe tener PRODEP vigente; después no se quita el último PRODEP que aún esté vigente.">
         {resultado && <div className="mb-4"><Aviso tipo="exito">{resultado}</Aviso></div>}
+        {profesoresTc.length === 0 ? (
+          <div className="mb-4">
+            <EstadoVacio>
+              Aún no hay profesores de tiempo completo en el directorio. Cuando el módulo de Profesores esté en marcha, aparecerán aquí.
+            </EstadoVacio>
+          </div>
+        ) : candidatos.length === 0 ? (
+          <div className="mb-4">
+            <EstadoVacio>Todos los profesores de tiempo completo ya son integrantes de este cuerpo académico.</EstadoVacio>
+          </div>
+        ) : (
+          <div className="mb-4 flex flex-col gap-4">
+            {integrantes.length === 0 && !candidatos.some((c) => c.prodepActivo) && (
+              <Aviso tipo="aviso">
+                Nadie en el directorio tiene Perfil Deseable PRODEP vigente. El primer integrante no se podrá guardar hasta que exista uno.
+              </Aviso>
+            )}
+            <RegistrarIntegrante cuerpoId={cuerpo.id} opciones={opcionesIntegrante} />
+          </div>
+        )}
         {integrantes.length === 0 ? (
           <EstadoVacio>Aún no hay integrantes. El primero debe tener Perfil Deseable PRODEP activo.</EstadoVacio>
         ) : (
@@ -178,16 +183,17 @@ export default async function DetalleCuerpoPage({
         )}
       </Panel>
 
-      <Panel titulo="Registrar LGAC" descripcion="RF-015 · CU-009. Cada línea pertenece a este cuerpo académico y se vincula a sus integrantes.">
-        {integrantes.length === 0 ? (
-          <EstadoVacio>Primero asigna integrantes. Una LGAC se vincula a quienes ya forman parte del cuerpo académico.</EstadoVacio>
-        ) : (
-          <FormularioLgac cuerpoId={cuerpo.id} integrantes={paraLgac} />
-        )}
-      </Panel>
-
-      <Panel titulo={`LGAC (${lineas.length})`}>
+      <Panel titulo={`LGAC (${lineas.length})`} descripcion="RF-015 · CU-009. Cada línea pertenece a este cuerpo académico y se vincula a sus integrantes.">
         {resultadoLgac && <div className="mb-4"><Aviso tipo="exito">{resultadoLgac}</Aviso></div>}
+        {integrantes.length === 0 ? (
+          <div className="mb-4">
+            <EstadoVacio>Primero asigna integrantes. Una LGAC se vincula a quienes ya forman parte del cuerpo académico.</EstadoVacio>
+          </div>
+        ) : (
+          <div className="mb-4">
+            <RegistrarLgac cuerpoId={cuerpo.id} integrantes={paraLgac} />
+          </div>
+        )}
         {lineas.length === 0 ? (
           <EstadoVacio>Aún no hay líneas registradas en este cuerpo académico.</EstadoVacio>
         ) : (
