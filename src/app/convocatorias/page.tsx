@@ -170,7 +170,7 @@ export default async function Page({ searchParams }: PageProps<"/convocatorias">
             columnas={COLUMNAS_HISTORIAL}
             errores={errores}
             etiquetaBusqueda="Buscar cargas"
-            placeholder="Archivo, programa, año o estado"
+            placeholder="Archivo, programa, año, estado o fecha (aaaa-mm-dd)"
             filtros={[
               { clave: "estado", etiqueta: "Estado", opciones: ESTADOS_CARGA.map((valor) => ({ valor, texto: ETIQUETAS_ESTADO_CARGA[valor] })) },
               { clave: "programa", etiqueta: "Programa", opciones: PROGRAMAS.map((valor) => ({ valor, texto: valor })) },
@@ -187,7 +187,7 @@ export default async function Page({ searchParams }: PageProps<"/convocatorias">
               <thead className={claseTabla.encabezado}>
                 <tr>
                   <EncabezadoOrdenable {...contexto} columna="convocatoria" className={claseTabla.celdaEncabezado}>Convocatoria</EncabezadoOrdenable>
-                  <EncabezadoOrdenable {...contexto} columna="archivo" className={`${claseTabla.celdaEncabezado} hidden sm:table-cell`}>Archivo</EncabezadoOrdenable>
+                  <th scope="col" className={`${claseTabla.celdaEncabezado} hidden sm:table-cell`}>Archivo</th>
                   <EncabezadoOrdenable {...contexto} columna="estado" className={`${claseTabla.celdaEncabezado} hidden sm:table-cell`}>Estado</EncabezadoOrdenable>
                   <EncabezadoOrdenable {...contexto} columna="fecha" className={`${claseTabla.celdaEncabezado} hidden sm:table-cell`}>Fecha</EncabezadoOrdenable>
                   <th className={`${claseTabla.celdaEncabezado} pr-0 text-right`}>

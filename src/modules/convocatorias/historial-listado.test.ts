@@ -5,19 +5,25 @@ import { filtroHistorial, LISTADO_HISTORIAL, ordenHistorial } from "./historial-
 // Issue 113 (D-009): historial de cargas de Convocatorias paginado, con búsqueda, orden y filtros.
 const consulta = (parametros: Record<string, string> = {}) => analizarListado(LISTADO_HISTORIAL, parametros);
 const archivo = (texto: string) => ({ archivoRuta: { contains: texto, mode: "insensitive" } });
+const dia = (texto: string) => new Date(`${texto}T00:00:00.000Z`);
 
 describe("historial de cargas: orden", () => {
   it("por omisión, de la carga más reciente a la más antigua, con desempate por id", () => {
     expect(ordenHistorial(consulta().consulta)).toEqual([{ creadaEn: "desc" }, { id: "desc" }]);
   });
 
-  it("ordena por convocatoria, archivo y estado, y rechaza otra columna con un aviso en español", () => {
-    expect(ordenHistorial(consulta({ orden: "convocatoria", dir: "asc" }).consulta)).toEqual([{ convocatoria: { anio: "asc" } }, { id: "asc" }]);
-    expect(ordenHistorial(consulta({ orden: "archivo", dir: "asc" }).consulta)).toEqual([{ archivoRuta: "asc" }, { id: "asc" }]);
+  it("ordena por convocatoria (año y luego programa) y por estado", () => {
+    expect(ordenHistorial(consulta({ orden: "convocatoria", dir: "asc" }).consulta))
+      .toEqual([{ convocatoria: { anio: "asc" } }, { convocatoria: { programa: "asc" } }, { id: "asc" }]);
     expect(ordenHistorial(consulta({ orden: "estado", dir: "desc" }).consulta)).toEqual([{ estado: "desc" }, { id: "desc" }]);
-    const invalida = consulta({ orden: "archivoRuta" });
-    expect(invalida.consulta.orden).toBe("fecha");
-    expect(invalida.errores.orden).toBe("Ordena por una columna válida.");
+  });
+
+  it("«Archivo» no ordena (la base no tiene el nombre que se ve) y otra columna se rechaza con un aviso en español", () => {
+    for (const orden of ["archivo", "archivoRuta"]) {
+      const invalida = consulta({ orden });
+      expect(invalida.consulta.orden).toBe("fecha");
+      expect(invalida.errores.orden).toBe("Ordena por una columna válida.");
+    }
   });
 });
 
@@ -30,11 +36,25 @@ describe("historial de cargas: búsqueda y filtros", () => {
     expect(filtroHistorial(consulta({ q: "snii 2026" }).consulta)).toEqual({
       AND: [
         { OR: [archivo("snii"), { convocatoria: { is: { programa: "SNII" } } }] },
-        { OR: [archivo("2026"), { convocatoria: { is: { anio: 2026 } } }] },
+        { OR: [{ convocatoria: { is: { anio: 2026 } } }, { creadaEn: { gte: dia("2026-01-01"), lt: dia("2027-01-01") } }] },
       ],
     });
     expect(filtroHistorial(consulta({ q: "revisión" }).consulta)).toEqual({
       AND: [{ OR: [archivo("revisión"), archivo("revision"), { estado: "EN_REVISION" }] }],
+    });
+  });
+
+  it("un número no se compara con la ruta, que lleva una marca de tiempo que no se ve (revisión del PR 491)", () => {
+    // «11» antes encontraba cualquier carga con 11 en la hora de su ruta; ahora no coincide con nada visible.
+    expect(filtroHistorial(consulta({ q: "11" }).consulta)).toEqual({ AND: [{ OR: [] }] });
+  });
+
+  it("busca la fecha de carga por mes o día (aaaa-mm o aaaa-mm-dd)", () => {
+    expect(filtroHistorial(consulta({ q: "2026-11" }).consulta)).toEqual({
+      AND: [{ OR: [{ creadaEn: { gte: dia("2026-11-01"), lt: dia("2026-12-01") } }] }],
+    });
+    expect(filtroHistorial(consulta({ q: "2026-11-27" }).consulta)).toEqual({
+      AND: [{ OR: [{ creadaEn: { gte: dia("2026-11-27"), lt: dia("2026-11-28") } }] }],
     });
   });
 
