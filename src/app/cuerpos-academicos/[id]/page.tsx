@@ -78,7 +78,11 @@ export default async function DetalleCuerpoPage({
     etiqueta: nombreProfesor(p),
     prodepActivo: tieneProdepActivo(p.reconocimientosProdep, hoy),
   }));
-  const opcionesIntegrante = disponibles.map((p) => ({
+  const primerIntegrante = cuerpo.integrantes.length === 0;
+  const elegibles = primerIntegrante
+    ? disponibles.filter((p) => tieneProdepActivo(p.reconocimientosProdep, hoy))
+    : disponibles;
+  const opcionesIntegrante = elegibles.map((p) => ({
     id: p.id,
     nombres: p.nombres,
     apellidos: p.apellidos,
@@ -127,12 +131,13 @@ export default async function DetalleCuerpoPage({
           </div>
         ) : (
           <div className="mb-4 flex flex-col gap-4">
-            {integrantes.length === 0 && !candidatos.some((c) => c.prodepActivo) && (
+            {primerIntegrante && opcionesIntegrante.length === 0 ? (
               <Aviso tipo="aviso">
                 Nadie en el directorio tiene Perfil Deseable PRODEP vigente. El primer integrante no se podrá guardar hasta que exista uno.
               </Aviso>
+            ) : (
+              <RegistrarIntegrante cuerpoId={cuerpo.id} opciones={opcionesIntegrante} primero={primerIntegrante} />
             )}
-            <RegistrarIntegrante cuerpoId={cuerpo.id} opciones={opcionesIntegrante} />
           </div>
         )}
         {integrantes.length === 0 ? (

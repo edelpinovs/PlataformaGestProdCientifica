@@ -36,15 +36,20 @@ export function OpcionesProfesor({ candidatos }: { candidatos: OpcionProfesor[] 
 export function RegistrarIntegrante({
   cuerpoId,
   opciones,
+  primero = false,
 }: {
   cuerpoId: number;
   opciones: OpcionSelector[];
+  /** Sin integrantes, el selector solo recibe a quien tiene PRODEP vigente. */
+  primero?: boolean;
 }) {
   return (
     <ModalAlta
       titulo="Registrar integrante"
       textoBoton="Registrar integrante"
-      descripcion="Solo profesores de tiempo completo y activos. El primero debe tener PRODEP vigente."
+      descripcion={primero
+        ? "El primer integrante debe tener PRODEP vigente. Aquí solo aparecen quienes lo tienen."
+        : "Solo profesores de tiempo completo y activos. El servidor vuelve a comprobarlo al guardar."}
       accion={asignarIntegrante}
     >
       {({ estado, enviando, valor, marcarCambios }) => (
