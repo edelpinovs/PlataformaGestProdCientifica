@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import {
   Aviso,
-  claseAccionFila,
+  claseAccionIcono,
   claseBoton,
   claseBotonPeligro,
   claseBotonSecundario,
   claseTabla,
+  Icono,
+  ICONOS,
 } from "@/components/ui";
 import { ETIQUETA_NIVEL, type NivelConsolidacion } from "@/modules/cuerpos-academicos/cuerpo";
 import { nombreProfesor } from "@/modules/cuerpos-academicos/integrantes";
@@ -82,15 +84,17 @@ export function FilaCuerpo({ cuerpo, departamentos }: { cuerpo: CuerpoFila; depa
           {cuerpo._count.lgacs === 0 ? "Registrar" : `${cuerpo._count.lgacs}`}
         </Link>
       </td>
-      <td className={`${claseTabla.celda} pr-0 text-right whitespace-nowrap`}>
-        <button type="button" onClick={() => setModo("editar")} className={claseAccionFila()}
-          aria-label={`Editar ${cuerpo.nombre}`}>
-          Editar
-        </button>
-        <button type="button" onClick={() => setModo("eliminar")} className={claseAccionFila(true)}
-          aria-label={`Eliminar ${cuerpo.nombre}`}>
-          Eliminar
-        </button>
+      <td className={`${claseTabla.celda} pr-0 text-right`}>
+        <div className="flex justify-end gap-1">
+          <button type="button" onClick={() => setModo("editar")} className={claseAccionIcono()}
+            aria-label={`Editar ${cuerpo.nombre}`} title="Editar">
+            <Icono d={ICONOS.editar} />
+          </button>
+          <button type="button" onClick={() => setModo("eliminar")} className={claseAccionIcono(true)}
+            aria-label={`Eliminar ${cuerpo.nombre}`} title="Eliminar">
+            <Icono d={ICONOS.eliminar} />
+          </button>
+        </div>
       </td>
     </tr>
   );

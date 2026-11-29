@@ -3,11 +3,13 @@
 import { useActionState, useState } from "react";
 import {
   Aviso,
-  claseAccionFila,
+  claseAccionIcono,
   claseBoton,
   claseBotonPeligro,
   claseBotonSecundario,
   claseTabla,
+  Icono,
+  ICONOS,
 } from "@/components/ui";
 import { editarLgac, eliminarLgac, type EstadoFilaLgac } from "./actions";
 import { CamposLgac, type IntegranteLgac } from "./formulario-lgac";
@@ -57,15 +59,17 @@ export function FilaLgac({
       <td className={`${claseTabla.celda} hidden sm:table-cell`}>
         {nombres || <span className="text-texto-3">Sin integrantes</span>}
       </td>
-      <td className={`${claseTabla.celda} pr-0 text-right whitespace-nowrap`}>
-        <button type="button" onClick={() => setModo("editar")} className={claseAccionFila()}
-          aria-label={`Editar ${lgac.nombre}`}>
-          Editar
-        </button>
-        <button type="button" onClick={() => setModo("eliminar")} className={claseAccionFila(true)}
-          aria-label={`Eliminar ${lgac.nombre}`}>
-          Eliminar
-        </button>
+      <td className={`${claseTabla.celda} pr-0 text-right`}>
+        <div className="flex justify-end gap-1">
+          <button type="button" onClick={() => setModo("editar")} className={claseAccionIcono()}
+            aria-label={`Editar ${lgac.nombre}`} title="Editar">
+            <Icono d={ICONOS.editar} />
+          </button>
+          <button type="button" onClick={() => setModo("eliminar")} className={claseAccionIcono(true)}
+            aria-label={`Eliminar ${lgac.nombre}`} title="Eliminar">
+            <Icono d={ICONOS.eliminar} />
+          </button>
+        </div>
       </td>
     </tr>
   );
