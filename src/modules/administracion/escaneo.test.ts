@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  configuracionDeFuentes,
   controlesEscaneo,
+  ETIQUETA_CONFIGURACION,
   resumirFuentes,
   estaSinAvance,
   resumirTrabajos,
@@ -12,6 +14,7 @@ import {
   type ConteoPorEstado,
   type TrabajoResumen,
 } from "./escaneo";
+import { FUENTES_ESCANEO } from "@/modules/produccion/fuentes";
 import { TIEMPO_RESERVA_MS } from "@/modules/produccion/lotes";
 
 const AHORA = new Date("2026-11-23T12:00:00Z");
@@ -155,5 +158,59 @@ describe("controles de un escaneo (#279)", () => {
 
   it("un escaneo completado no ofrece ninguna acción", () => {
     expect(controlesEscaneo("COMPLETADO")).toEqual({ cancelar: false, reintentar: false });
+  });
+});
+
+describe("configuración de las fuentes (#279)", () => {
+  const sinNada = { scopus: { configurada: false, origen: "Sin configurar" }, serpapi: false, openalexClave: false, correoContacto: false };
+  const porFuente = (datos: Parameters<typeof configuracionDeFuentes>[0]) => Object.fromEntries(configuracionDeFuentes(datos).map((f) => [f.fuente, f]));
+
+  it("trae una fila por fuente, en el orden de Producción", () => {
+    expect(configuracionDeFuentes(sinNada).map((f) => f.fuente)).toEqual([...FUENTES_ESCANEO]);
+  });
+
+  it("Scopus y Google Scholar necesitan clave: sin ella quedan sin configurar y dicen dónde se pone", () => {
+    const f = porFuente(sinNada);
+    expect(f.SCOPUS).toMatchObject({ estado: "sin-configurar" });
+    expect(f.SCOPUS.detalle).toContain("Configurar Scopus");
+    expect(f.GOOGLE_SCHOLAR).toMatchObject({ estado: "sin-configurar" });
+    expect(f.GOOGLE_SCHOLAR.detalle).toContain("SerpAPI");
+  });
+
+  it("con las claves, quedan configuradas y Scopus dice su origen", () => {
+    const f = porFuente({ scopus: { configurada: true, origen: "Aplicación" }, serpapi: true, openalexClave: true, correoContacto: true });
+    expect(f.SCOPUS).toMatchObject({ estado: "configurada" });
+    expect(f.SCOPUS.detalle).toContain("aplicación");
+    expect(f.GOOGLE_SCHOLAR.estado).toBe("configurada");
+    expect(f.OPENALEX.estado).toBe("configurada");
+    expect(f.CROSSREF.estado).toBe("configurada");
+  });
+
+  it("OpenAlex y Crossref no necesitan clave: sin ella son opcionales, no una falta", () => {
+    const f = porFuente(sinNada);
+    expect(f.OPENALEX.estado).toBe("opcional");
+    expect(f.CROSSREF.estado).toBe("opcional");
+    expect(f.ORCID.estado).toBe("sin-clave");
+  });
+
+  it("si no se pudo leer la clave de Scopus no la da por sin configurar", () => {
+    const f = porFuente({ ...sinNada, scopus: null });
+    expect(f.SCOPUS.estado).toBe("no-comprobada");
+    expect(f.SCOPUS.detalle).not.toContain("Sin la clave");
+  });
+
+  it("todos los estados tienen su texto en español", () => {
+    expect(ETIQUETA_CONFIGURACION).toEqual({
+      configurada: "Configurada",
+      "sin-configurar": "Sin configurar",
+      opcional: "Opcional, sin configurar",
+      "sin-clave": "No necesita clave",
+      "no-comprobada": "No se pudo comprobar",
+    });
+  });
+
+  it("nunca incluye valores de claves: la función solo recibe si existen", () => {
+    const filas = configuracionDeFuentes({ scopus: { configurada: true, origen: "Servidor" }, serpapi: true, openalexClave: true, correoContacto: true });
+    expect(JSON.stringify(filas)).not.toMatch(/key|secret|token|@|=/i);
   });
 });

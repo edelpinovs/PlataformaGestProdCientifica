@@ -6,13 +6,18 @@ const dobles = vi.hoisted(() => ({
   requireModulo: vi.fn(),
   estadoScopus: vi.fn(),
   queryRaw: vi.fn(),
+  listarArchivos: vi.fn(),
+  peticion: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/session", () => ({ requireModulo: dobles.requireModulo }));
 vi.mock("@/lib/prisma", () => ({ prisma: { $queryRaw: dobles.queryRaw } }));
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({ storage: { from: () => ({ list: dobles.listarArchivos }) } }),
+}));
 vi.mock("@/app/produccion/configuracion-scopus", () => ({ estadoConfiguracionScopus: dobles.estadoScopus }));
 
-import { LIMITE_COMPROBACION_MS } from "@/modules/administracion/sistema";
+import { LIMITE_COMPROBACION_MS, LIMITE_FUENTES_MS } from "@/modules/administracion/sistema";
 import SistemaPage from "./page";
 
 // Junta los textos de un árbol de elementos de React recorriendo solo `props` (el `type` puede ser circular).
@@ -35,8 +40,14 @@ beforeEach(() => {
   dobles.requireModulo.mockResolvedValue({ correo: "admin@ejemplo.mx", rol: "ADMINISTRADOR" });
   dobles.queryRaw.mockResolvedValue([{ "?column?": 1 }]);
   dobles.estadoScopus.mockResolvedValue({ configurada: true, origen: "Aplicación", protegida: true });
+  dobles.listarArchivos.mockResolvedValue({ data: [], error: null });
+  dobles.peticion.mockResolvedValue({ status: 200, body: null });
+  vi.stubGlobal("fetch", dobles.peticion);
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe("página de estado del sistema", () => {
   it("con todo sano muestra los servicios como funcionando", async () => {
@@ -45,6 +56,55 @@ describe("página de estado del sistema", () => {
     expect(html).toContain("Configurada");
     expect(html).toContain("Activa");
     expect(html).not.toContain("No se pudo comprobar");
+    expect(html).not.toContain("No responde");
+    for (const nombre of ["Almacenamiento de archivos", "Fuentes externas", "Crossref", "OpenAlex", "ORCID"]) expect(html).toContain(nombre);
+    expect(html).toContain("Scopus y Google Scholar no se consultan");
+  });
+
+  it("comprueba el almacenamiento en solo lectura: una lista de un archivo, sin escribir ni borrar", async () => {
+    await SistemaPage();
+    expect(dobles.listarArchivos).toHaveBeenCalledExactlyOnceWith("", { limit: 1 });
+  });
+
+  it("si el almacenamiento falla lo dice sin mostrar el mensaje de la librería", async () => {
+    dobles.listarArchivos.mockResolvedValue({ data: null, error: { message: "clave-secreta-xyz inválida" } });
+    const html = texto(await SistemaPage());
+    expect(html).toContain("No se pudo conectar");
+    expect(html).toContain("Sin él no se pueden cargar resultados oficiales");
+    expect(html).not.toContain("clave-secreta-xyz");
+  });
+
+  it("consulta solo las fuentes públicas, sin claves, y nunca Scopus ni Google Scholar", async () => {
+    await SistemaPage();
+    const urls = dobles.peticion.mock.calls.map(([url]) => String(url));
+    expect(urls).toHaveLength(3);
+    expect(urls.join(" ")).not.toMatch(/elsevier|serpapi|scholar|key|apikey|token/i);
+    for (const [, opciones] of dobles.peticion.mock.calls) expect(opciones.headers).toEqual({ Accept: "application/json" });
+  });
+
+  it("una fuente que contesta con error se marca «No responde» con su código, y las demás siguen bien", async () => {
+    dobles.peticion
+      .mockResolvedValueOnce({ status: 200, body: null })
+      .mockResolvedValueOnce({ status: 503, body: null })
+      .mockResolvedValueOnce({ status: 200, body: null });
+    const html = texto(await SistemaPage());
+    expect(html).toContain("Respondió con un error (código 503)");
+    expect(html.match(/No responde/g)).toHaveLength(1);
+  });
+
+  it("si una fuente no contesta, la página espera su límite y lo dice; un fallo no muestra su mensaje", async () => {
+    vi.useFakeTimers();
+    dobles.peticion
+      .mockImplementationOnce((_url: string, { signal }: { signal: AbortSignal }) =>
+        new Promise((_, rechazar) => signal.addEventListener("abort", () => rechazar(new Error("http://x?apikey=secreto-9")))))
+      .mockRejectedValueOnce(new Error("http://x?apikey=secreto-9"))
+      .mockResolvedValueOnce({ status: 200, body: null });
+    const pendiente = SistemaPage();
+    await vi.advanceTimersByTimeAsync(LIMITE_FUENTES_MS);
+    const html = texto(await pendiente);
+    expect(html).toContain("No respondió en 4 segundos");
+    expect(html).toContain("No se pudo conectar");
+    expect(html).not.toContain("secreto-9");
   });
 
   it("si la base no contesta, responde al pasar el límite y lo dice", async () => {
