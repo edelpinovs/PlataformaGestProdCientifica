@@ -1,0 +1,23 @@
+{
+	# Quien entra por dirección IP no envía SNI.
+	default_sni {$DOMINIO}
+}
+
+https://{$DOMINIO} {
+	{$TLS_DIRECTIVA}
+	encode gzip
+
+	# De Supabase solo salen autenticación y archivos; la Data API (/rest) no se expone.
+	@supabase path /auth/v1/* /storage/v1/*
+	handle @supabase {
+		reverse_proxy api-gw:8000
+	}
+
+	handle {
+		reverse_proxy app:3000 {
+			flush_interval -1
+		}
+	}
+
+	header -server
+}
