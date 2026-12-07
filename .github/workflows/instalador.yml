@@ -44,6 +44,8 @@ jobs:
           cat > "$RUNNER_TEMP/copiar.sh" <<'FIN'
           set -euo pipefail
           source deploy/comunes.sh
+          # Datos ficticios, para que la copia pase por fechas, enumerados, JSON y relaciones.
+          herramienta npm run db:demo
           # La base de origen es un duplicado de la instalación; las llaves son las propias.
           dc stop app auth storage studio api-gw
           dc exec -T db psql -v ON_ERROR_STOP=1 -U supabase_admin -d template1 \
@@ -57,6 +59,7 @@ jobs:
           # La prueba anterior dejó dos usuarios y un archivo: deben aparecer en la copia.
           grep -E "auth\.users: [1-9]" /root/copia.log
           grep -E "public\.Perfil: [1-9]" /root/copia.log
+          grep -E "public\.Profesor: [1-9]" /root/copia.log
           grep -E "Archivos en resultados-convocatorias: [1-9]" /root/copia.log
           FIN
           sudo env DOMINIO="$DOMINIO" bash "$RUNNER_TEMP/copiar.sh" < /dev/null
