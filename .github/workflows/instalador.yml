@@ -40,7 +40,8 @@ jobs:
           curl --fail --silent --cacert /opt/pgpc/certs/ca.crt "https://$DOMINIO/login" > /dev/null
       - name: Copiar datos desde otra base
         run: |
-          sudo env DOMINIO="$DOMINIO" bash <<'FIN'
+          # Va a un archivo: por la entrada estándar, docker compose se come el resto del guion.
+          cat > "$RUNNER_TEMP/copiar.sh" <<'FIN'
           set -euo pipefail
           source deploy/comunes.sh
           # La base de origen es un duplicado de la instalación; las llaves son las propias.
@@ -52,8 +53,13 @@ jobs:
           env_supabase=/opt/pgpc/supabase/.env
           printf 'ORIGEN_URL=postgresql://supabase_admin:%s@db:5432/origen\nORIGEN_SUPABASE_URL=https://%s\nORIGEN_SUPABASE_SECRET_KEY=%s\n' \
             "$(leer $env_supabase POSTGRES_PASSWORD)" "$DOMINIO" "$(leer $env_supabase SERVICE_ROLE_KEY)" > /root/origen.env
-          pgpc migrar-datos /root/origen.env --reemplazar
+          pgpc migrar-datos /root/origen.env --reemplazar | tee /root/copia.log
+          # La prueba anterior dejó dos usuarios y un archivo: deben aparecer en la copia.
+          grep -E "auth\.users: [1-9]" /root/copia.log
+          grep -E "public\.Perfil: [1-9]" /root/copia.log
+          grep -E "Archivos en resultados-convocatorias: [1-9]" /root/copia.log
           FIN
+          sudo env DOMINIO="$DOMINIO" bash "$RUNNER_TEMP/copiar.sh" < /dev/null
       - name: Respaldar y restaurar
         run: |
           sudo pgpc respaldar
