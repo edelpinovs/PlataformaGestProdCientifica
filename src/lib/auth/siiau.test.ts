@@ -1,25 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clasificarTipoUsuario, clasificarValidacion, decisionSiConexionFalla } from "./siiau";
-
-describe("clasificarTipoUsuario", () => {
-  it("marca como no UDG la respuesta 401 de SIIAU", () => {
-    expect(clasificarTipoUsuario({ respuesta: "401 Unauthorized" })).toBe("no-udg");
-  });
-
-  it("marca como no UDG el error de código incorrecto", () => {
-    expect(clasificarTipoUsuario({ error: "Codigo incorrecto" })).toBe("no-udg");
-  });
-
-  it("reconoce cualquier otra respuesta para intentar validarla", () => {
-    expect(clasificarTipoUsuario({ tipo: "Profesor" })).toBe("reconocido");
-    expect(clasificarTipoUsuario({ respuesta: "200 OK" })).toBe("reconocido");
-  });
-
-  it("reconoce también respuestas que no son objeto, y la validación decide", () => {
-    expect(clasificarTipoUsuario(null)).toBe("reconocido");
-    expect(clasificarTipoUsuario("texto")).toBe("reconocido");
-  });
-});
+import { clasificarValidacion, siiauActivo } from "./siiau";
 
 describe("clasificarValidacion", () => {
   it("acepta cuando SIIAU devuelve un nombre", () => {
@@ -44,12 +24,11 @@ describe("clasificarValidacion", () => {
   });
 });
 
-describe("decisionSiConexionFalla", () => {
-  it("usa la copia local si existe", () => {
-    expect(decisionSiConexionFalla(true)).toBe("usar-copia-local");
-  });
-
-  it("no deja entrar si es la primera vez", () => {
-    expect(decisionSiConexionFalla(false)).toBe("sin-copia");
+describe("siiauActivo", () => {
+  it("está apagado salvo que haya dirección de SIIAU y llave del servidor", () => {
+    expect(siiauActivo({})).toBe(false);
+    expect(siiauActivo({ SIIAU_VALIDATE_URL: "http://siiau.invalid" })).toBe(false);
+    expect(siiauActivo({ SUPABASE_SECRET_KEY: "ficticia" })).toBe(false);
+    expect(siiauActivo({ SIIAU_VALIDATE_URL: "http://siiau.invalid", SUPABASE_SECRET_KEY: "ficticia" })).toBe(true);
   });
 });

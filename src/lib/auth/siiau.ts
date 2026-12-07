@@ -1,19 +1,7 @@
-// Login con SIIAU, misma idea que SIGI-LEIP (código UDG y, si la red falla, copia local).
-// Inactivo: `iniciarSesion` no invoca este módulo y el login vigente sigue siendo correo + Supabase.
-// El flujo completo y lo que falta decidir para activarlo están en docs/diseno/LOGIN_SIIAU.md.
+// Login con código UDG validado por SIIAU, sin copia local de la contraseña (D-313).
+// Apagado por omisión; cómo encenderlo está en docs/diseno/LOGIN_SIIAU.md.
 
-export type EstadoTipoUsuario = "reconocido" | "no-udg";
 export type EstadoValidacion = "aceptada" | "rechazada" | "inesperada";
-export type DecisionConexion = "usar-copia-local" | "sin-copia";
-
-// siiau-tipo-usuario: 401 o "Codigo incorrecto" significa que no es un código UDG.
-// Cualquier otra respuesta se intenta validar (igual que el backend híbrido de LEIP).
-export function clasificarTipoUsuario(data: unknown): EstadoTipoUsuario {
-  if (!data || typeof data !== "object") return "reconocido";
-  const cuerpo = data as { respuesta?: unknown; error?: unknown };
-  if (cuerpo.respuesta === "401 Unauthorized" || cuerpo.error === "Codigo incorrecto") return "no-udg";
-  return "reconocido";
-}
 
 // siiau-validate: `respuesta: false` son credenciales malas. Con `nombre`, el acceso es válido.
 export function clasificarValidacion(data: unknown): EstadoValidacion {
@@ -24,8 +12,29 @@ export function clasificarValidacion(data: unknown): EstadoValidacion {
   return "inesperada";
 }
 
-// 2) SIIAU caído y ya hay copia → entrar con esa copia.
-// 3) Primera vez y SIIAU caído → no entra.
-export function decisionSiConexionFalla(hayCopiaLocal: boolean): DecisionConexion {
-  return hayCopiaLocal ? "usar-copia-local" : "sin-copia";
+// Apagado salvo que el servidor tenga la dirección de SIIAU y la llave para abrir la sesión (D-313).
+export function siiauActivo(entorno: Record<string, string | undefined> = process.env): boolean {
+  return Boolean(entorno.SIIAU_VALIDATE_URL && entorno.SUPABASE_SECRET_KEY);
+}
+
+// La contraseña solo viaja a SIIAU: no se guarda ni se escribe en los registros.
+export async function validarEnSiiau(codigo: string, contrasena: string): Promise<EstadoValidacion | "sin-conexion"> {
+  let respuesta: Response;
+  try {
+    respuesta = await fetch(process.env.SIIAU_VALIDATE_URL!, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ codigo, pass: contrasena }),
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch {
+    return "sin-conexion";
+  }
+  try {
+    return clasificarValidacion(await respuesta.json());
+  } catch {
+    return "inesperada";
+  }
 }

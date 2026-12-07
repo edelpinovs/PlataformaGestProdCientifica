@@ -3,6 +3,8 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { siiauActivo } from "@/lib/auth/siiau";
+import { entrarConSiiau } from "@/lib/auth/siiau-sesion";
 import { prisma } from "@/lib/prisma";
 import { createClient } from "@/lib/supabase/server";
 import { DURACION_COOKIE_TEMA, temaGuardado } from "@/modules/cuenta/tema";
@@ -12,18 +14,23 @@ const credenciales = z.object({
   contrasena: z.string().min(1),
 });
 
+const credencialesUdg = z.object({
+  codigo: z.string().regex(/^[A-Za-z0-9]{1,20}$/),
+  contrasena: z.string().min(1).max(200),
+});
+
 // `correo` vuelve al formulario: React 19 lo reinicia al terminar la acción.
 export type EstadoLogin = { error?: string; correo?: string };
 
 export async function iniciarSesion(_: EstadoLogin, formData: FormData): Promise<EstadoLogin> {
   const correo = String(formData.get("correo") ?? "");
+  // Sin arroba es un código UDG, solo si SIIAU está encendido.
+  if (siiauActivo() && !correo.includes("@")) return iniciarConCodigo(correo, formData);
+
   const datos = credenciales.safeParse({ correo, contrasena: formData.get("contrasena") });
   if (!datos.success) return { error: "Escribe un correo válido y tu contraseña.", correo };
 
   const supabase = await createClient();
-
-  // El login con código UDG (SIIAU) iría aquí, antes del correo. No está activo:
-  // ver docs/diseno/LOGIN_SIIAU.md.
   const { data, error } = await supabase.auth.signInWithPassword({
     email: datos.data.correo,
     password: datos.data.contrasena,
@@ -40,6 +47,17 @@ export async function iniciarSesion(_: EstadoLogin, formData: FormData): Promise
   }
 
   await aplicarTemaGuardado(perfil?.tema);
+  redirect("/");
+}
+
+async function iniciarConCodigo(correo: string, formData: FormData): Promise<EstadoLogin> {
+  const datos = credencialesUdg.safeParse({ codigo: correo.trim(), contrasena: formData.get("contrasena") });
+  if (!datos.success) return { error: "Escribe tu correo o tu código UDG, y tu contraseña.", correo };
+
+  const resultado = await entrarConSiiau(datos.data.codigo, datos.data.contrasena);
+  if ("error" in resultado) return { error: resultado.error, correo };
+
+  await aplicarTemaGuardado(resultado.tema);
   redirect("/");
 }
 

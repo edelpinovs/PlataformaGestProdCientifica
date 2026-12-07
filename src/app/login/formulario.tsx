@@ -6,7 +6,7 @@ import { Aviso, claseBoton, claseCampo, claseEtiqueta } from "@/components/ui";
 import { iniciarSesion, type EstadoLogin } from "./actions";
 import { SesionDesdeEnlace } from "./sesion-desde-enlace";
 
-export function FormularioLogin({ aviso }: { aviso?: string }) {
+export function FormularioLogin({ aviso, conCodigo = false }: { aviso?: string; conCodigo?: boolean }) {
   const [estado, accion, enviando] = useActionState<EstadoLogin, FormData>(iniciarSesion, {});
 
   return (
@@ -15,11 +15,10 @@ export function FormularioLogin({ aviso }: { aviso?: string }) {
       {/* `noValidate`: el aviso nativo del navegador sale en el idioma de Chrome (en inglés para muchas
           personas) y tapa el nuestro. La validación la hace la acción del servidor, en español. */}
       <form action={accion} noValidate className="flex flex-col gap-4">
-        {/* Si se activa SIIAU, este formulario también pedirá el código UDG (name="codigo").
-            Ver docs/diseno/LOGIN_SIIAU.md. */}
         <label className={claseEtiqueta}>
-          Correo institucional
-          <input id="correo" name="correo" type="email" required autoComplete="email" defaultValue={estado.correo}
+          {conCodigo ? "Correo o código UDG" : "Correo institucional"}
+          <input id="correo" name="correo" type={conCodigo ? "text" : "email"} required
+            autoComplete={conCodigo ? "username" : "email"} defaultValue={estado.correo}
             aria-invalid={Boolean(estado.error)} className={claseCampo(Boolean(estado.error))} />
         </label>
         <label className={claseEtiqueta}>
