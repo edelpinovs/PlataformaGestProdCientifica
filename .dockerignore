@@ -1,0 +1,12 @@
+# Nada de secretos ni datos personales dentro de las imágenes.
+**/.env*
+datos-reales
+scripts/equipo.txt
+scripts/invitaciones-*
+.git
+.claude
+.vercel
+node_modules
+.next
+src/generated
+docs

@@ -1,0 +1,64 @@
+name: Instalador
+
+# Instala la plataforma completa en un Ubuntu limpio y comprueba que funciona.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "deploy/**"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "next.config.ts"
+      - "prisma/**"
+      - "scripts/**"
+      - ".github/workflows/instalador.yml"
+  push:
+    branches: [main]
+    paths:
+      - "deploy/**"
+      - "Dockerfile"
+      - "prisma/**"
+
+permissions:
+  contents: read
+
+jobs:
+  instalar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DOMINIO: pgpc.test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolver el dominio de prueba
+        run: echo "127.0.0.1 $DOMINIO" | sudo tee -a /etc/hosts
+      - name: Instalar
+        run: sudo env DOMINIO="$DOMINIO" TLS=interno ADMIN_CORREO=admin@example.com bash deploy/instalar.sh
+      - name: Probar
+        run: |
+          sudo bash -c 'source deploy/comunes.sh; dc run --rm -T -e PGPC_PRUEBA=1 herramientas npx tsx scripts/probar-instalacion.ts'
+          curl --fail --silent --cacert /opt/pgpc/certs/ca.crt "https://$DOMINIO/login" > /dev/null
+      - name: Copiar datos desde otra base
+        run: |
+          sudo env DOMINIO="$DOMINIO" bash <<'FIN'
+          set -euo pipefail
+          source deploy/comunes.sh
+          # La base de origen es un duplicado de la instalación; las llaves son las propias.
+          dc stop app auth storage studio api-gw
+          dc exec -T db psql -v ON_ERROR_STOP=1 -U supabase_admin -d template1 \
+            -c "select pg_terminate_backend(pid) from pg_stat_activity where datname = 'postgres'" \
+            -c "create database origen template postgres"
+          levantar
+          env_supabase=/opt/pgpc/supabase/.env
+          printf 'ORIGEN_URL=postgresql://supabase_admin:%s@db:5432/origen\nORIGEN_SUPABASE_URL=https://%s\nORIGEN_SUPABASE_SECRET_KEY=%s\n' \
+            "$(leer $env_supabase POSTGRES_PASSWORD)" "$DOMINIO" "$(leer $env_supabase SERVICE_ROLE_KEY)" > /root/origen.env
+          pgpc migrar-datos /root/origen.env --reemplazar
+          FIN
+      - name: Respaldar y restaurar
+        run: |
+          sudo pgpc respaldar
+          sudo bash -c 'pgpc restaurar "$(ls -1t /opt/pgpc/respaldos/pgpc-*.tar.gz | head -n1)"'
+          curl --fail --silent --cacert /opt/pgpc/certs/ca.crt "https://$DOMINIO/login" > /dev/null
+      - name: Registros si algo falla
+        if: failure()
+        run: sudo bash -c 'source deploy/comunes.sh; dc ps -a; dc logs --tail=80 app auth storage db caddy api-gw'

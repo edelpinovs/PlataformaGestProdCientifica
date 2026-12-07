@@ -1,0 +1,90 @@
+# Se aplica encima del docker-compose.yml oficial de Supabase (ver deploy/comunes.sh).
+# Solo Caddy publica puertos hacia la red; Docker se salta el cortafuegos del sistema.
+services:
+  # Servicios de Supabase que la plataforma no usa.
+  realtime:
+    profiles: [sin-uso]
+  functions:
+    profiles: [sin-uso]
+  supavisor:
+    profiles: [sin-uso]
+  rest:
+    profiles: [sin-uso]
+
+  api-gw:
+    ports: !reset []
+
+  # Panel de Supabase: solo desde el propio servidor (túnel SSH).
+  studio:
+    ports:
+      - "127.0.0.1:3001:3000"
+
+  auth:
+    environment:
+      GOTRUE_MAILER_OTP_EXP: 3600
+
+  app:
+    build:
+      context: ${PGPC_APP}
+      target: app
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: https://${DOMINIO}
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${ANON_KEY}
+    image: pgpc-app:${PGPC_COMMIT}
+    restart: unless-stopped
+    # Margen para que terminen las tareas lanzadas con after() (cargas y escaneo).
+    stop_grace_period: 5m
+    env_file: ${PGPC_DIR}/app.env
+    environment:
+      # La pantalla «Estado del sistema» lee estos nombres para mostrar entorno y versión.
+      VERCEL_ENV: production
+      VERCEL_GIT_COMMIT_SHA: ${PGPC_COMMIT}
+      NODE_EXTRA_CA_CERTS: /certs/ca.crt
+    volumes:
+      - ${PGPC_DIR}/certs:/certs:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  herramientas:
+    profiles: [herramientas]
+    build:
+      context: ${PGPC_APP}
+      target: herramientas
+    image: pgpc-herramientas:${PGPC_COMMIT}
+    env_file: ${PGPC_DIR}/app.env
+    environment:
+      DIRECT_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+      DESTINO_URL: postgresql://supabase_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      SUPABASE_SECRET_KEY: ${SERVICE_ROLE_KEY}
+      SITIO_URL: https://${DOMINIO}
+      NODE_EXTRA_CA_CERTS: /certs/ca.crt
+    volumes:
+      - ${PGPC_DIR}/certs:/certs:ro
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMINIO: ${DOMINIO}
+      TLS_DIRECTIVA: ${TLS_DIRECTIVA:-}
+    volumes:
+      - ${PGPC_APP}/deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${PGPC_DIR}/certs:/certs:ro
+      - caddy_data:/data
+    networks:
+      default:
+        # Dentro de la red de Docker el dominio público resuelve a Caddy.
+        aliases:
+          - ${DOMINIO}
+
+volumes:
+  caddy_data:
