@@ -26,12 +26,21 @@ jobs:
   instalar:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      DOMINIO: pgpc.test
+    strategy:
+      fail-fast: false
+      matrix:
+        # Con nombre y por dirección IP (sin dominio todavía).
+        acceso: [nombre, ip]
     steps:
       - uses: actions/checkout@v4
-      - name: Resolver el dominio de prueba
-        run: echo "127.0.0.1 $DOMINIO" | sudo tee -a /etc/hosts
+      - name: Elegir la dirección de prueba
+        run: |
+          if [ "${{ matrix.acceso }}" = ip ]; then
+            echo "DOMINIO=$(hostname -I | awk '{print $1}')" >> "$GITHUB_ENV"
+          else
+            echo "127.0.0.1 pgpc.test" | sudo tee -a /etc/hosts
+            echo "DOMINIO=pgpc.test" >> "$GITHUB_ENV"
+          fi
       - name: Instalar
         run: sudo env DOMINIO="$DOMINIO" TLS=interno ADMIN_CORREO=admin@example.com bash deploy/instalar.sh
       - name: Probar
