@@ -45,6 +45,7 @@ jobs:
           set -euo pipefail
           source deploy/comunes.sh
           # Datos ficticios, para que la copia pase por fechas, enumerados, JSON y relaciones.
+          herramienta npm run db:seed
           herramienta npm run db:demo
           # La base de origen es un duplicado de la instalación; las llaves son las propias.
           dc stop app auth storage studio api-gw
