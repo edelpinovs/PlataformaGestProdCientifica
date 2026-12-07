@@ -2,7 +2,7 @@
 
 Instala la plataforma completa (aplicación, base de datos, usuarios y archivos) en un servidor Linux. El análisis previo está en [migracion-vercel.md](migracion-vercel.md) y el trabajo se sigue en el [#496](https://github.com/edelpinovs/PlataformaGestProdCientifica/issues/496).
 
-Mientras el equipo no decida el cambio (D-312), producción sigue en Vercel y Supabase. Nada de esto lo modifica.
+El equipo aprobó el cambio (D-312). Producción sigue en Vercel y Supabase hasta el cambio definitivo; instalar o copiar datos no los modifica.
 
 ## Requisitos
 
