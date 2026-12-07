@@ -1,3 +1,4 @@
+import { siiauActivo } from "@/lib/auth/siiau";
 import { FormularioLogin } from "./formulario";
 
 const AVISOS: Record<string, string> = {
@@ -6,5 +7,5 @@ const AVISOS: Record<string, string> = {
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { error } = await searchParams;
-  return <FormularioLogin aviso={typeof error === "string" ? AVISOS[error] : undefined} />;
+  return <FormularioLogin aviso={typeof error === "string" ? AVISOS[error] : undefined} conCodigo={siiauActivo()} />;
 }

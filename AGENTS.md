@@ -38,7 +38,7 @@ Todo el equipo usa **una sola base de desarrollo** en Supabase. Un error ahí lo
 
 El repositorio es **público**.
 
-- Nunca muestres, copies, imprimas ni subas los valores de `.env`. `SUPABASE_SECRET_KEY` no se usa en código de la aplicación (solo en `scripts/`) ni se envía a Vercel.
+- Nunca muestres, copies, imprimas ni subas los valores de `.env`. `SUPABASE_SECRET_KEY` no se usa en código de la aplicación (solo en `scripts/`) ni se envía a Vercel. Única excepción: el login SIIAU (`src/lib/auth/siiau-sesion.ts`) en el servidor propio (D-313).
 - No hagas commit de `.env*` (salvo `.env.example`), ni de `scripts/equipo.txt`, `scripts/invitaciones-*.txt` ni de nada dentro de `datos-reales/` (CSV reales e informes con nombres). No pegues nombres de profesores reales en docs, issues, PR ni mensajes de commit.
 
 ## Código

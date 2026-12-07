@@ -22,4 +22,11 @@ describe("formulario de acceso", () => {
     expect(html).toContain('aria-invalid="false"');
     expect(html).not.toContain('aria-invalid="true"');
   });
+
+  it("con SIIAU encendido acepta correo o código UDG en el mismo campo", () => {
+    const conCodigo = renderToStaticMarkup(<FormularioLogin conCodigo />);
+    expect(conCodigo).toContain("Correo o código UDG");
+    const campo = conCodigo.match(/<input[^>]*name="correo"[^>]*>/)?.[0];
+    expect(campo).toContain('type="text"');
+  });
 });

@@ -55,6 +55,16 @@ async function main() {
     assert.ifError(canje.error);
     console.log("✓ enlace de invitación");
 
+    // El camino del login SIIAU: cuenta sin contraseña y sesión abierta desde el servidor (D-313).
+    const alta = await admin.supabase.auth.admin.createUser({ email: "udg@example.com", email_confirm: true });
+    assert.ifError(alta.error);
+    const magico = await admin.supabase.auth.admin.generateLink({ type: "magiclink", email: "udg@example.com" });
+    assert.ifError(magico.error);
+    const abierta = await anonimo.auth.verifyOtp({ type: "email", token_hash: magico.data.properties!.hashed_token });
+    assert.ifError(abierta.error);
+    assert.equal(abierta.data.user?.id, alta.data.user!.id);
+    console.log("✓ sesión sin contraseña (SIIAU)");
+
     const registro = await anonimo.auth.signUp({ email: "intruso@example.com", password: "Clave-ficticia-123" });
     assert.ok(registro.error, "El registro abierto debe estar desactivado.");
     const rest = await fetch(`${url}/rest/v1/Perfil`, { headers: { apikey: llave }, redirect: "manual" });
