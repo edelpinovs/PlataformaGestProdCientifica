@@ -3,7 +3,7 @@
 Guía para quien administra la infraestructura (Supabase, Vercel, GitHub y accesos). El resto del equipo trabaja con el [README](../README.md).
 
 - **Producción:** https://plataforma-gest-prod-cientifica.vercel.app
-- **Vercel:** proyecto `plataforma-gest-prod-cientifica` en la cuenta `edelpinovs-projects`. Cada push a `main` despliega a producción y cada PR tiene su vista previa.
+- **Vercel:** proyecto `plataforma-gest-prod-cientifica` en la cuenta `edelpinovs-projects`. Cada push a `main` despliega a producción. Las ramas y los PR ya no generan vista previa (D-314): `vercel.json` solo deja desplegar `main`, porque cada vista previa ocupaba unos 200 MB del límite de 10 GB de *Functions Storage* del plan Hobby, compartido con los demás proyectos de la cuenta.
 - **Supabase (desarrollo):** proyecto `qvyvzrejlukzhbetudix`, región `us-west-2`.
 - **Producción separada (#42, D-219):** pendiente. Hoy producción usa el proyecto de desarrollo. Los pasos están en [SEPARAR_PRODUCCION.md](SEPARAR_PRODUCCION.md).
 
