@@ -1,0 +1,65 @@
+name: Limpiar vistas previas de Vercel
+
+# Al integrar un PR, borra en Vercel los despliegues de vista previa de su rama.
+# Mientras el PR está abierto, su vista previa sigue disponible; producción no se toca.
+# Necesita el secreto VERCEL_TOKEN (Settings › Secrets and variables › Actions).
+# Opcionales: las variables VERCEL_PROJECT (nombre o ID del proyecto en Vercel) y
+# VERCEL_TEAM_SLUG (cuenta de Vercel). Sin el token, el trabajo no hace nada.
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  limpiar:
+    # Solo PR integrados y de ramas de este repositorio (un fork no recibe secretos).
+    if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      PROYECTO: ${{ vars.VERCEL_PROJECT || 'plataforma-gest-prod-cientifica' }}
+      EQUIPO: ${{ vars.VERCEL_TEAM_SLUG || 'edelpinovs-projects' }}
+      RAMA: ${{ github.event.pull_request.head.ref }}
+      PRINCIPAL: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Borrar vistas previas de la rama
+        run: |
+          set -euo pipefail
+          if [ -z "${VERCEL_TOKEN}" ]; then
+            echo "Falta el secreto VERCEL_TOKEN: no se borra nada."
+            exit 0
+          fi
+          if [ "${RAMA}" = "${PRINCIPAL}" ]; then
+            echo "La rama es la principal: no se borra nada."
+            exit 0
+          fi
+          api="https://api.vercel.com"
+          hasta=""
+          ids=()
+          while :; do
+            pagina=$(curl -fsS -G "${api}/v7/deployments" \
+              -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+              --data-urlencode "projectId=${PROYECTO}" \
+              --data-urlencode "slug=${EQUIPO}" \
+              --data-urlencode "target=preview" \
+              --data-urlencode "branch=${RAMA}" \
+              --data-urlencode "limit=100" \
+              ${hasta:+--data-urlencode "until=${hasta}"})
+            # Doble filtro: solo vistas previas de esta rama, nunca producción.
+            while read -r id; do [ -n "$id" ] && ids+=("$id"); done < <(
+              jq -r --arg rama "${RAMA}" '.deployments[]
+                | select(.target != "production")
+                | select((.meta.githubCommitRef // "") == $rama)
+                | .uid' <<<"${pagina}")
+            hasta=$(jq -r '.pagination.next // empty' <<<"${pagina}")
+            [ -z "${hasta}" ] && break
+          done
+          echo "Vistas previas de ${RAMA} en ${PROYECTO}: ${#ids[@]}"
+          for id in "${ids[@]}"; do
+            curl -fsS -G -X DELETE "${api}/v13/deployments/${id}" \
+              -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+              --data-urlencode "slug=${EQUIPO}" > /dev/null
+            echo "Borrado ${id}"
+          done

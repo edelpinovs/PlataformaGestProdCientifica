@@ -3,7 +3,7 @@
 Guía para quien administra la infraestructura (Supabase, Vercel, GitHub y accesos). El resto del equipo trabaja con el [README](../README.md).
 
 - **Producción:** https://plataforma-gest-prod-cientifica.vercel.app
-- **Vercel:** proyecto `plataforma-gest-prod-cientifica` en la cuenta `edelpinovs-projects`. Cada push a `main` despliega a producción y cada PR tiene su vista previa.
+- **Vercel:** proyecto `plataforma-gest-prod-cientifica` en la cuenta `edelpinovs-projects`. Cada push a `main` despliega a producción y cada PR tiene su vista previa. Al integrar un PR, el workflow `limpiar-vistas-previas.yml` borra las vistas previas de su rama (D-314), porque cada una ocupa unos 200 MB del límite de 10 GB de *Functions Storage* del plan Hobby, compartido con los demás proyectos de la cuenta. Necesita el secreto `VERCEL_TOKEN` en GitHub (*Settings › Secrets and variables › Actions*); sin él no borra nada. El proyecto y la cuenta ya vienen puestos (`plataforma-gest-prod-cientifica` en `edelpinovs-projects`) y se pueden cambiar con las variables `VERCEL_PROJECT` y `VERCEL_TEAM_SLUG`.
 - **Supabase (desarrollo):** proyecto `qvyvzrejlukzhbetudix`, región `us-west-2`.
 - **Producción separada (#42, D-219):** pendiente. Hoy producción usa el proyecto de desarrollo. Los pasos están en [SEPARAR_PRODUCCION.md](SEPARAR_PRODUCCION.md).
 
